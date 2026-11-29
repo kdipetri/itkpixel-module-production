@@ -36,7 +36,8 @@ make grade-v100   # monitoring/grade.py --ref v1.0.0 -> data/graded_v1.0.0.parqu
 make pcb-data     # monitoring/preprocess_pcb.py -> cache/pcb_data.json (ITk PDB via itkdb)
 make plots        # moduleProductionPlots, plot_triplet_cumulative, plot_flex_status, analysis_pcb -> web/plots/
 make inventory    # make_inventory -> web/index.html tables + web/inventory/*.csv
-make yield        # analyze_quad_yield, plot_completed_module_breakdowns, plot_yield_evolution, plot_bad_flags -> web/plots/
+make yield        # analyze_quad_yield, plot_completed_module_breakdowns, plot_yield_evolution, plot_bad_flags,
+                  # plot_problem_backlog, plot_time_to_completion, plot_quad_cluster_progress -> web/plots/
 make website      # plots + inventory + yield (~3 min)
 make publish      # web/publish.sh: rsync web/{index.html,plots,inventory} to EOS
 ```
@@ -62,7 +63,9 @@ make publish      # web/publish.sh: rsync web/{index.html,plots,inventory} to EO
 
 **`preprocess_pcb.py` / `analysis_pcb.py`**: Flexes page. The preprocess step fetches from the PDB into `cache/pcb_data.json`; the analysis step makes the plots in `web/plots/pcb/`.
 
-**Yield plots (graded parquet)**: `analyze_quad_yield.py` (`quad_cluster_yield`, `site_yield_*`, `failure_categories_*`), `plot_completed_module_breakdowns.py` (`cluster_completion*`, `site_ug_count_*`, `quad_cluster_ug_fraction`), `plot_yield_evolution.py` (`quad_yield_by_{batch,month,quarter}_*`, `quad_yield_cumulative_*`), `plot_bad_flags.py` (`bad_flags_*`). Which yield plots the website should show is still to be decided with the user.
+**Yield plots (graded parquet)**: `analyze_quad_yield.py` (`quad_cluster_yield`, `site_yield_*`, `failure_categories_*`), `plot_completed_module_breakdowns.py` (`cluster_completion*`, `site_ug_count_*`, `quad_cluster_ug_fraction`), `plot_yield_evolution.py` (`quad_yield_by_{batch,month,quarter}_*`, `quad_yield_cumulative_*`), `plot_bad_flags.py` (`bad_flags_*`), `plot_problem_backlog.py` (`problem_backlog_*`), `plot_time_to_completion.py` (`time_to_completion_{km,stages}`), `plot_quad_cluster_progress.py` (`quad_cluster_progress`, vs. `module_targets.json` build targets).
+
+Website Yield tab: *Breakdown by Site* (cluster/site yield, UG fraction, progress vs. target), *Time Evolution* (yield by month / quarter / batch), *Failure Categories*, *Problem Backlog* (all-cluster plots, independent of the cluster picker). The *Time to Completion* tab shows the Kaplan-Meier and where-the-time-goes plots below the per-cluster duration plots, for every cluster selection.
 
 **`publish.sh`** (in `web/`): syncs `web/index.html`, `web/plots/`, `web/inventory/` to `kdipetri@lxplus.cern.ch:/eos/user/k/kdipetri/www/moduleProduction`. Needs a Kerberos ticket (`kinit kdipetri@CERN.CH`).
 
@@ -70,7 +73,7 @@ make publish      # web/publish.sh: rsync web/{index.html,plots,inventory} to EO
 
 | Folder | Scripts |
 |---|---|
-| `yield/` | `plot_problem_backlog`, `plot_time_to_completion`, `plot_retests`, `plot_quad_cluster_progress`, `plot_graveyard_monthly_heatmap`, `plot_masking_flag_timeline`, `crosscheck_yield_projections`, `compare_loadable_versions` |
+| `yield/` | `plot_retests`, `plot_graveyard_monthly_heatmap`, `plot_masking_flag_timeline`, `crosscheck_yield_projections`, `compare_loadable_versions` |
 | `stage_comparison/` | `compare_fw_fc`, `fw_pass_fc_fail_table`, `compare_warm_cold_stages` (reads criteria from `../module-grading`), `plot_disconnected_pixels_iw_vs_fw` |
 | `triplets/` | triplet yield-by-batch, yield killers, bad-pixel composition, core-column, DC-vs-disconnected |
 | `crosschecks/` | `crosscheck_missing_tests`, `crosscheck_quad_stages` |
@@ -82,7 +85,7 @@ Yield-analysis rules (all in `grading.load_modules`, inherited by every `load_qu
 - `MODULE/NOTCONSIDEREDINYIELDS` is dropped.
 - Loaded stages (`OB_LOADED_MODULE_CELL/*`, `LLS/*`) are normalized to `MODULE/LOADED` (completed).
 - Tiers: green ⊂ loadable ⊂ loadable with no non-electrical requirements.
-- Scripts that read the parquet directly (`plot_quad_cluster_progress`, `crosscheck_*`, `compare_warm_cold_stages`) do not get the stuck flag.
+- Scripts that read the parquet directly (`monitoring/plot_quad_cluster_progress`, `crosscheck_*`, `compare_warm_cold_stages`) do not get the stuck flag.
 
 **`optimize_bm_distribution.py`**: recommends how to split upcoming quad BM batches (default Advafab 24 + 25) between clusters.
 - Inputs:
@@ -248,5 +251,4 @@ Inventory tables are injected between comment markers by `make_inventory.py`:
 ## Active TODOs
 
 1. **Verify remaining cluster flex counts** — request reference exports from user for Germany/Italy/USA/CERN
-2. **Decide which yield plots go on the website** (discuss with user)
-3. **Delete `../grading_scripts/`** once the user is happy with the merge
+2. **Delete `../grading_scripts/`** once the user is happy with the merge

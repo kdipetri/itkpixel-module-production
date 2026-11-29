@@ -17,7 +17,7 @@ import seaborn as sns
 from itkprod.grading import SHORT, add_source_note, load_quads
 from itkprod.paths import study_output
 
-OUTPUT = study_output(__file__)  # output/yield/<this folder>/
+OUTPUT = study_output(__file__)  # output/<this folder>/
 
 
 def _graveyard_date(stages) -> pd.Timestamp:

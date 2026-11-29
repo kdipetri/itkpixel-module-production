@@ -13,8 +13,8 @@ stuck ones) are right-censored at the export's latest stage change.
      mean time, parylene highlighted; whisker to the 90th percentile.
 
 Output:
-  output/yield/time_to_completion_km.png
-  output/yield/time_to_completion_stages.png
+  web/plots/time_to_completion_km.png
+  web/plots/time_to_completion_stages.png
 """
 
 from __future__ import annotations
@@ -34,9 +34,8 @@ from itkprod.grading import (
     data_date_str,
     load_quads,
 )
-from itkprod.paths import study_output
+from itkprod.paths import PLOTS
 
-OUTPUT = study_output(__file__)  # output/yield/<this folder>/
 
 RECENT_SINCE = pd.Timestamp("2026-01-01", tz="UTC")
 CLUSTER_MERGE = {"PIXEL_MODULE_CERN_JAPAN": "PIXEL_MODULE_JAPAN"}
@@ -179,7 +178,7 @@ def plot_km(df: pd.DataFrame) -> None:
              "Kaplan-Meier estimate. Completed = first reached Final Cold or later, Unhappy or Graveyard. "
              "Modules not completed yet (incl. stuck) are counted as still open at the export date.",
              ha="left", va="top", fontsize=11, color="#444444")
-    out = f"{OUTPUT}/time_to_completion_km.png"
+    out = f"{PLOTS}/time_to_completion_km.png"
     fig.savefig(out, dpi=150, bbox_inches="tight")
     plt.close(fig)
     print(f"Saved: {out}")
@@ -248,7 +247,7 @@ def plot_stages(df: pd.DataFrame) -> None:
              "white % = share of time in Parylene (incl. post-parylene tests); whisker = 90th percentile. Recent cohorts favour fast modules — "
              "see the Kaplan-Meier plot for unbiased medians.",
              ha="left", va="top", fontsize=11, color="#444444", linespacing=1.4)
-    out = f"{OUTPUT}/time_to_completion_stages.png"
+    out = f"{PLOTS}/time_to_completion_stages.png"
     fig.savefig(out, dpi=150, bbox_inches="tight")
     plt.close(fig)
     print(f"Saved: {out}")

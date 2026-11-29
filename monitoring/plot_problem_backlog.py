@@ -9,16 +9,16 @@ Categories (from each module's stage history; a stage timestamp is a sign-off):
                              assembled > STUCK_MIN_AGE_DAYS ago and no stage change
                              for > STUCK_MIN_IDLE_DAYS (same rule as itkprod.grading.add_stuck_flag)
 
-  1. output/yield/problem_backlog_over_time.png   — stacked area of the three categories
+  1. web/plots/problem_backlog_over_time.png   — stacked area of the three categories
      over time since BACKLOG_SINCE (state reconstructed weekly from the history),
      with cumulative assembled quads for scale.
-  2. output/yield/problem_backlog_by_cluster.png  — current backlog per cluster, with % of
+  2. web/plots/problem_backlog_by_cluster.png  — current backlog per cluster, with % of
      the cluster's assembled quads and median days waiting.
-  1b. output/yield/problem_backlog_monthly.png   — same, as stacked bars at each month end.
-  3. output/yield/problem_backlog_stages.png      — heatmaps (stage x cluster): where stuck
+  1b. web/plots/problem_backlog_monthly.png   — same, as stacked bars at each month end.
+  3. web/plots/problem_backlog_stages.png      — heatmaps (stage x cluster): where stuck
      modules sit now, and the last sign-off before currently-Unhappy-early modules
      were pulled.
-  3b. output/yield/problem_backlog_stages_1d.png — stacked bars per stage (pipeline order):
+  3b. web/plots/problem_backlog_stages_1d.png — stacked bars per stage (pipeline order):
      stuck at that stage + Unhappy by last sign-off before Unhappy.
 """
 
@@ -42,9 +42,8 @@ from itkprod.grading import (
     data_date_str,
     load_quads,
 )
-from itkprod.paths import study_output
+from itkprod.paths import PLOTS
 
-OUTPUT = study_output(__file__)  # output/yield/<this folder>/
 
 BACKLOG_SINCE = pd.Timestamp("2025-01-01", tz="UTC")
 CLUSTER_MERGE = {"PIXEL_MODULE_CERN_JAPAN": "PIXEL_MODULE_JAPAN"}
@@ -149,7 +148,7 @@ def plot_over_time(info: pd.DataFrame, hist: list, ref: pd.Timestamp) -> None:
              f"{STUCK_MIN_AGE_DAYS} d earlier and no stage change for > {STUCK_MIN_IDLE_DAYS} d (as of each date). "
              "Modules leave the backlog when moved to Graveyard, reworked or completed.",
              ha="left", va="top", fontsize=11, color="#444444", linespacing=1.4)
-    out = f"{OUTPUT}/problem_backlog_over_time.png"
+    out = f"{PLOTS}/problem_backlog_over_time.png"
     fig.savefig(out, dpi=150, bbox_inches="tight")
     plt.close(fig)
     print(f"Saved: {out}  (latest: " + ", ".join(f"{l} {int(counts[k][-1])}" for k, l, _ in CATS) + ")")
@@ -209,7 +208,7 @@ def plot_by_cluster(info: pd.DataFrame, cur: pd.DataFrame) -> None:
              "Waiting = days since the Unhappy sign-off (Unhappy) or since the last stage change (Stuck). "
              "% of all quads assembled in the cluster. CERN_JAPAN shown under Japan.",
              ha="left", va="top", fontsize=11, color="#444444")
-    out = f"{OUTPUT}/problem_backlog_by_cluster.png"
+    out = f"{PLOTS}/problem_backlog_by_cluster.png"
     fig.savefig(out, dpi=150, bbox_inches="tight")
     plt.close(fig)
     print(f"Saved: {out}")
@@ -258,7 +257,7 @@ def plot_stages(cur: pd.DataFrame) -> None:
              "Counts of modules in the current backlog. Grey numbers right of 'All': median days waiting "
              "(since last stage change for Stuck, since the Unhappy sign-off for Unhappy).",
              ha="left", va="top", fontsize=12, color="#444444")
-    out = f"{OUTPUT}/problem_backlog_stages.png"
+    out = f"{PLOTS}/problem_backlog_stages.png"
     fig.savefig(out, dpi=150, bbox_inches="tight")
     plt.close(fig)
     print(f"Saved: {out}")
@@ -315,7 +314,7 @@ def plot_monthly(info: pd.DataFrame, hist: list, ref: pd.Timestamp) -> None:
              f"Stuck: not completed, assembled > {STUCK_MIN_AGE_DAYS} d earlier and no stage change for > "
              f"{STUCK_MIN_IDLE_DAYS} d (as of each date). Modules leave the backlog when moved to Graveyard, reworked or completed.",
              ha="left", va="top", fontsize=11, color="#444444", linespacing=1.4)
-    out = f"{OUTPUT}/problem_backlog_monthly.png"
+    out = f"{PLOTS}/problem_backlog_monthly.png"
     fig.savefig(out, dpi=150, bbox_inches="tight")
     plt.close(fig)
     print(f"Saved: {out}")
@@ -374,7 +373,7 @@ def plot_stage_1d(cur: pd.DataFrame) -> None:
              "Merged: Initial Cold into Initial Warm; Post Parylene Warm/Cold into Post Parylene; QC Crosscheck into Final Warm;\n"
              "Final Cold and every later stage (Final Metrology, QC Status, Complete, Reception, ...) into Final Cold.",
              ha="left", va="top", fontsize=11, color="#444444")
-    out = f"{OUTPUT}/problem_backlog_stages_1d.png"
+    out = f"{PLOTS}/problem_backlog_stages_1d.png"
     fig.savefig(out, dpi=150, bbox_inches="tight")
     plt.close(fig)
     print(f"Saved: {out}")

@@ -26,7 +26,7 @@ from itkprod.grading import (
 )
 from itkprod.paths import study_output
 
-OUTPUT = study_output(__file__)  # output/yield/<this folder>/
+OUTPUT = study_output(__file__)  # output/<this folder>/
 
 FLAG = "BAD_DURING_MASKING_UNMASKING"
 

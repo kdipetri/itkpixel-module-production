@@ -33,7 +33,7 @@ from itkprod.grading import (
 )
 from itkprod.paths import GRADED_PARQUET, GRADED_V100_PARQUET, study_output
 
-OUTPUT = study_output(__file__)  # output/yield/<this folder>/
+OUTPUT = study_output(__file__)  # output/<this folder>/
 
 CLUSTER_COL = "MODULE.cluster_code"
 V100_PARQUET = str(GRADED_V100_PARQUET)

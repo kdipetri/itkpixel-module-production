@@ -8,7 +8,7 @@ Bands (exclusive, bottom to top):
   Graveyard    — currently in MODULE/GRAVEYARD
 
 Reads cluster assembly ('build') targets from metadata/module_targets.json.
-Output: output/yield/quad_cluster_progress.png
+Output: web/plots/quad_cluster_progress.png
 """
 
 from __future__ import annotations
@@ -34,9 +34,8 @@ from itkprod.grading import (
     apply_cern_japan_cluster,
     normalize_stage_codes,
 )
-from itkprod.paths import study_output
+from itkprod.paths import PLOTS
 
-OUTPUT = study_output(__file__)  # output/yield/<this folder>/
 
 
 # Local display names differ from itkprod.grading.SHORT only in using spaces instead of
@@ -163,7 +162,7 @@ def main() -> None:
         mpatches.Patch(color=COLORS["graveyard"],            label="Graveyard"),
     ], loc="upper right", framealpha=0.85)
 
-    out = f"{OUTPUT}/quad_cluster_progress.png"
+    out = f"{PLOTS}/quad_cluster_progress.png"
     add_source_note(fig)
     plt.savefig(out, dpi=150, bbox_inches="tight")
     plt.close(fig)

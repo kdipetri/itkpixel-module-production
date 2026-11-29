@@ -32,7 +32,7 @@ from itkprod.grading import (
 )
 from itkprod.paths import study_output
 
-OUTPUT = study_output(__file__)  # output/yield/<this folder>/
+OUTPUT = study_output(__file__)  # output/<this folder>/
 
 STAGES = [("INITIAL_WARM", "Initial Warm"), ("FINAL_WARM", "Final Warm"), ("FINAL_COLD", "Final Cold")]
 CLUSTER_MERGE = {"PIXEL_MODULE_CERN_JAPAN": "PIXEL_MODULE_JAPAN"}
