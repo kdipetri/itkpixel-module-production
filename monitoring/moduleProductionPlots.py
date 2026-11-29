@@ -12,7 +12,7 @@ from itkprod.components import (
     split_quads_by_thickness,
 )
 from plot_flags import (
-    create_graveyard_flags_by_group, create_graveyard_flags_by_month, create_graveyard_flags_cumulative,
+    create_graveyard_flags_by_month, create_graveyard_flags_cumulative,
     create_graveyard_flags_monthly,
 )
 from plot_duration import (
@@ -270,9 +270,8 @@ def main():
                                    title="All Clusters — Quads", data_date=data_date, freq='Q')
     create_graveyard_flags_monthly(quad_df, f"{PLOTS}/graveyard_bad_flags_quarterly_fraction.png",
                                    title="All Clusters — Quads", data_date=data_date, fraction=True, freq='Q')
-    create_graveyard_flags_by_group(quad_df, f"{PLOTS}/graveyard_bad_flags_by_cluster.png", 'MODULE.cluster_code',
-                                    title="All Clusters — Quads", data_date=data_date,
-                                    label_fn=lambda c: CLUSTER_NAMES.get(c, c), group_name='Cluster')
+    create_graveyard_flags_by_month(quad_df, f"{PLOTS}/graveyard_bad_flags_by_graveyard_month.png",
+                                    title="All Clusters — Quads", data_date=data_date, when='graveyard')
     # Per cluster (colours fixed by the all-cluster data via ref=quad_df)
     for cluster in CLUSTERS:
         df_cluster = quad_df[quad_df['MODULE.cluster_code'] == cluster]
@@ -284,8 +283,8 @@ def main():
                                        fraction=True, **kw)
         create_graveyard_flags_cumulative(df_cluster, f"{PLOTS}/graveyard_bad_flags_cumulative_fraction_{cluster}.png",
                                           fraction=True, **kw)
-        create_graveyard_flags_by_group(df_cluster, f"{PLOTS}/graveyard_bad_flags_by_site_{cluster}.png",
-                                        'MODULE.institution_code', group_name='Site', **kw)
+        create_graveyard_flags_by_month(df_cluster, f"{PLOTS}/graveyard_bad_flags_by_graveyard_month_{cluster}.png",
+                                        title=title, data_date=data_date, when='graveyard')
     create_batch_duration_plot(quad_df, CLUSTERS, str(PLOTS), data_date=data_date)
     create_batch_duration_plot(quad_df, ['ALL'], str(PLOTS), data_date=data_date)
     modules_last_month(quad_df, CLUSTERS)
