@@ -1,0 +1,7 @@
+{
+  "_source": "ITk pixel module production sheet 1Dxv-c7Q5BHpNqP0bKUkgQa0at1Y9v-lfa0lowZeaupQ, tab 'BM (quads) by batches', column Japan/CERN (read 2026-11-09); CERN/Jp tab: assembled at HR from Nov 2026, shipped to CERN from Dec 2026, final QC at CERN from Jan 2027 (64/month).",
+  "description": "HPK (CERN order) bare module batches allocated to the CERN/Japan production: assembled in Japan (HR), final QC at CERN.",
+  "vendor_pattern": "HPK-HPK CERN order Quad Bare Module production batch",
+  "batches": {"1": 30, "5": 89, "7": 93, "9": 104, "10": 100, "11": 49, "13": 58, "18": 77},
+  "total": 600
+}

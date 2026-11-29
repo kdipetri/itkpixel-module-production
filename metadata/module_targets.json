@@ -1,0 +1,79 @@
+{
+  "_source": "ITk pixel module production sheet 1Dxv-c7Q5BHpNqP0bKUkgQa0at1Y9v-lfa0lowZeaupQ, cluster tabs ('ETA mod. to install / w/ spares / w/ yield'), read 2026-11-09. Japan = OEC + OB (in kind); CERN-Japan = the CERN/Jp tab. deliver = installed + spares; build = deliver with yield.",
+  "PIXEL_MODULE_UK": {
+    "install": 1195,
+    "deliver": 1273,
+    "build": 1698,
+    "parts": {
+      "thick": {
+        "install": 1195,
+        "deliver": 1273,
+        "build": 1698
+      }
+    }
+  },
+  "PIXEL_MODULE_USA": {
+    "install": 882,
+    "deliver": 972,
+    "build": 1311,
+    "parts": {
+      "thick": {
+        "install": 642,
+        "deliver": 705,
+        "build": 940
+      },
+      "thin": {
+        "install": 240,
+        "deliver": 267,
+        "build": 371
+      }
+    }
+  },
+  "PIXEL_MODULE_JAPAN": {
+    "install": 1445,
+    "deliver": 1619,
+    "build": 2159,
+    "parts": {
+      "OEC": {
+        "install": 551,
+        "deliver": 587,
+        "build": 782
+      },
+      "OB": {
+        "install": 894,
+        "deliver": 1032,
+        "build": 1377
+      }
+    }
+  },
+  "PIXEL_MODULE_CERN_JAPAN": {
+    "install": 402,
+    "deliver": 465,
+    "build": 600
+  },
+  "PIXEL_MODULE_CERN": {
+    "install": 402,
+    "deliver": 465,
+    "build": 638
+  },
+  "PIXEL_MODULE_FRANCE": {
+    "install": 1476,
+    "deliver": 1703,
+    "build": 2271
+  },
+  "PIXEL_MODULE_GERMANY_BMBF": {
+    "install": 1297,
+    "deliver": 1497,
+    "build": 1996
+  },
+  "PIXEL_MODULE_ITALY": {
+    "install": 691,
+    "deliver": 739,
+    "build": 985
+  },
+  "PIXEL_MODULE_GERMANY_MPI": {
+    "install": 110,
+    "deliver": 121,
+    "build": 161
+  }
+}

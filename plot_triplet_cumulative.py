@@ -68,7 +68,7 @@ def create_monthly_triplets(module_df, data_date=None):
         plt.close(fig)
         return
 
-    bin_names = [f'{mo % 12:2}/{2024 + (mo // 12)}' for mo in range(min_month, max_month + 1)]
+    bin_names = [f'{(mo - 1) % 12 + 1:2}/{2024 + (mo - 1) // 12}' for mo in range(min_month, max_month + 1)]
     plt.hist(stage_times, bins=len(bin_names), range=(min_month, max_month + 1),
              histtype='bar', label=[_fmt_stage(s) for s in stages],
              color=[STAGE_COLORS[s] for s in stages], stacked=False)

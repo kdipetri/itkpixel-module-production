@@ -3,9 +3,13 @@ from pathlib import Path
 
 import pandas as pd
 
-from data import apply_cern_japan_cluster, filter_components, load_data
-from moduleProductionPlots import modules_last_month
-from utils import load_json, map_institution_to_group, _shorten_batch_name
+from data import apply_cern_japan_cluster, filter_components, load_data, filter_triplet_bms, filter_triplet_flexes
+from moduleProductionPlots import (
+    modules_last_month, modules_last_month_by_site,
+    triplet_modules_last_month, triplet_modules_last_month_by_site,
+    TRIPLET_CLUSTERS, TRIPLET_CLUSTER_LABELS,
+)
+from utils import load_json, map_institution_to_group, _shorten_batch_name, TRIPLET_TYPE_TO_CLUSTER
 
 CLUSTERS = [
     "PIXEL_MODULE_JAPAN",
@@ -54,7 +58,7 @@ STAGE_ORDER = [
     'MODULE/POST_PARYLENE_WARM',     # merged → THERMAL_CYCLES
     'MODULE/POST_PARYLENE_COLD',     # merged → THERMAL_CYCLES
     'MODULE/THERMAL_CYCLES',
-    'MODULE/LONG_TERM_STABILITY',    # merged → THERMAL_CYCLES
+    'MODULE/LONG_TERM_STABILITY_TEST',  # merged → THERMAL_CYCLES
     'MODULE/FINAL_WARM',
     'MODULE/FINAL_COLD',
     'MODULE/FINAL_METROLOGY',        # merged → COMPLETE
@@ -75,7 +79,7 @@ STAGE_MERGE = {
     'MODULE/QC_CROSSCHECK':       'MODULE/INITIAL_WARM',
     'MODULE/POST_PARYLENE_WARM':  'MODULE/THERMAL_CYCLES',
     'MODULE/POST_PARYLENE_COLD':  'MODULE/THERMAL_CYCLES',
-    'MODULE/LONG_TERM_STABILITY': 'MODULE/THERMAL_CYCLES',
+    'MODULE/LONG_TERM_STABILITY_TEST': 'MODULE/THERMAL_CYCLES',
     'MODULE/FINAL_WARM':          'MODULE/FINAL_QC',
     'MODULE/FINAL_COLD':          'MODULE/FINAL_QC',
     'MODULE/FINAL_METROLOGY':     'MODULE/COMPLETE',
@@ -96,20 +100,18 @@ STAGE_SHORT['FLEX_UNASM'] = 'Unasm. Flex'
 UNASM_BM_STAGES = {'BAREMODULERECEPTION', 'BAREMODULEASSEMBLY', 'MODULE/INIT'}
 
 
-def _current_stage(stage_list):
-    if any(s.get('code', '').startswith('OB_LOADED_') for s in stage_list):
-        return 'MODULE/COMPLETE'
-    # Use the last stage in chronological order
-    for s in reversed(stage_list):
-        code = s.get('code')
-        if code in STAGE_RANK:
-            return code
-    return None
+def _normalize_stage_code(code):
+    """Map OB_LOADED_MODULE_CELL/<X> (module currently loaded onto an OB cell)
+    onto its equivalent MODULE/<X> pipeline stage, so it lands in the right
+    STAGE_MERGE/STAGE_DISPLAY bucket instead of falling out of the tally."""
+    if isinstance(code, str) and code.startswith('OB_LOADED_MODULE_CELL/'):
+        return 'MODULE/' + code.split('/', 1)[1]
+    return code
 
 
 def make_stage_tally(module_df, bm_df, flex_df):
     df = module_df.copy()
-    df['current_stage'] = df['MODULE.stages'].apply(_current_stage).replace(STAGE_MERGE)
+    df['current_stage'] = df['MODULE.currentStage_code'].map(_normalize_stage_code).replace(STAGE_MERGE)
     df = df[df['current_stage'].notna() & df['MODULE.cluster_code'].notna()]
 
     tally = (
@@ -182,13 +184,11 @@ def make_stage_tally(module_df, bm_df, flex_df):
     # case 2: PCB_READY_FOR_MODULE — at assembly site, not UNHAPPY, no parent
     # Uses true last stage: UNHAPPY flexes that once passed PCB_READY_FOR_MODULE are NOT available.
     # Edge case (UK): also include if parent module is past MODULE/WIREBONDING or in GRAVEYARD.
-    def _past_wb(stages):
-        c = _current_stage(stages)
-        return c is not None and STAGE_RANK.get(c, -1) > STAGE_RANK['MODULE/WIREBONDING']
-
     modules_past_wb = set(
         module_df.loc[
-            module_df['MODULE.stages'].apply(_past_wb),
+            module_df['MODULE.currentStage_code'].map(
+                lambda c: STAGE_RANK.get(_normalize_stage_code(c), -1) > STAGE_RANK['MODULE/WIREBONDING']
+            ),
             'MODULE.serialNumber',
         ]
     )
@@ -228,7 +228,7 @@ BATCH_DISPLAY = ['BM_UNASM'] + list(STAGE_DISPLAY)
 def make_batch_tallies(module_df, bm_df):
     """Returns dict of cluster_code → batch tally DataFrame (rows=batches, cols=stages)."""
     quad_df = module_df[module_df['MODULE.type_code'].str.contains('QUAD', na=False)].copy()
-    quad_df['current_stage'] = quad_df['MODULE.stages'].apply(_current_stage).replace(STAGE_MERGE)
+    quad_df['current_stage'] = quad_df['MODULE.currentStage_code'].map(_normalize_stage_code).replace(STAGE_MERGE)
 
     bm_to_module = {}
     for _, row in quad_df.iterrows():
@@ -314,7 +314,7 @@ def make_batch_tallies(module_df, bm_df):
 def make_all_batches_tally(module_df, bm_df):
     """Batch tally across all clusters — rows=batches, cols=stages."""
     quad_df = module_df[module_df['MODULE.type_code'].str.contains('QUAD', na=False)].copy()
-    quad_df['current_stage'] = quad_df['MODULE.stages'].apply(_current_stage).replace(STAGE_MERGE)
+    quad_df['current_stage'] = quad_df['MODULE.currentStage_code'].map(_normalize_stage_code).replace(STAGE_MERGE)
 
     bm_to_stage = {}
     for _, row in quad_df.iterrows():
@@ -385,7 +385,7 @@ def make_all_batches_tally(module_df, bm_df):
 def make_location_tallies(module_df, bm_df, flex_df):
     """Returns dict of cluster_code → DataFrame with rows = institution/location codes."""
     df = module_df.copy()
-    df['current_stage'] = df['MODULE.stages'].apply(_current_stage).replace(STAGE_MERGE)
+    df['current_stage'] = df['MODULE.currentStage_code'].map(_normalize_stage_code).replace(STAGE_MERGE)
     df = df[df['current_stage'].notna() & df['MODULE.cluster_code'].notna()]
 
     # Unassembled BMs by location
@@ -433,12 +433,13 @@ def make_location_tallies(module_df, bm_df, flex_df):
         flex_no_parent & flex_not_grav
     )
 
-    def _past_wb(stages):
-        c = _current_stage(stages)
-        return c is not None and STAGE_RANK.get(c, -1) > STAGE_RANK['MODULE/WIREBONDING']
-
     modules_past_wb = set(
-        module_df.loc[module_df['MODULE.stages'].apply(_past_wb), 'MODULE.serialNumber']
+        module_df.loc[
+            module_df['MODULE.currentStage_code'].map(
+                lambda c: STAGE_RANK.get(_normalize_stage_code(c), -1) > STAGE_RANK['MODULE/WIREBONDING']
+            ),
+            'MODULE.serialNumber',
+        ]
     )
     flex_at_site = flex_df.apply(
         lambda r: r['PCB.currentLocation_code'] in CLUSTER_FLEX_ASSEMBLY_SITES.get(
@@ -536,7 +537,171 @@ def _render_html_table(tally, row_header='Cluster'):
     )
 
 
-def _inject_into_html(html_path, table_html, batch_tallies, all_batches_html, location_tallies=None, data_date=None, recent_activity_html=None):
+def make_triplet_stage_tally(triplet_df, triplet_bm_df, triplet_flex_df):
+    """Stage tally for triplet clusters (reuses quad STAGE_MERGE/STAGE_DISPLAY — parylene shows 0
+    for clusters that don't do coating, which is correct and informative)."""
+    df = triplet_df.copy()
+    df['current_stage'] = df['MODULE.currentStage_code'].map(_normalize_stage_code).replace(STAGE_MERGE)
+    df = df[df['current_stage'].notna() & df['MODULE.cluster_code'].notna()]
+
+    tally = (
+        df.groupby(['MODULE.cluster_code', 'current_stage'])
+        .size()
+        .unstack(fill_value=0)
+    )
+    tally = tally.reindex(
+        index=[c for c in TRIPLET_CLUSTERS if c in tally.index],
+        columns=[s for s in STAGE_DISPLAY if s in tally.columns],
+        fill_value=0,
+    )
+
+    # Unassembled BMs: no parent module, last stage in UNASM_BM_STAGES
+    def _bm_last_code(stages):
+        return next((s.get('code') for s in reversed(stages) if s.get('code')), None)
+
+    bm_last         = triplet_bm_df['BARE_MODULE.stages'].apply(_bm_last_code)
+    bm_no_parent    = triplet_bm_df['BARE_MODULE.hasParent_MODULE'].isna()
+    bm_is_unasm     = bm_last.isin(UNASM_BM_STAGES)
+    bm_candidates   = triplet_bm_df[bm_no_parent & bm_is_unasm].copy()
+    bm_unasm = (
+        bm_candidates.groupby('BARE_MODULE.cluster_code')
+        .size()
+        .reindex(tally.index, fill_value=0)
+    )
+
+    # Unassembled flexes: no parent module, not in graveyard, at reception or ready state
+    def _flex_current_stage(stages):
+        for s in reversed(stages):
+            code = s.get('code') or s.get('stage', '')
+            if code and code != 'UNHAPPY':
+                return code
+        return None
+
+    def _flex_last_stage(stages):
+        for s in reversed(stages):
+            code = s.get('code') or s.get('stage', '')
+            if code:
+                return code
+        return None
+
+    def _flex_has(stages, code):
+        return any(s.get('code') == code or s.get('stage') == code for s in stages)
+
+    flex_current   = triplet_flex_df['PCB.stages'].apply(_flex_current_stage)
+    flex_last      = triplet_flex_df['PCB.stages'].apply(_flex_last_stage)
+    flex_no_parent = triplet_flex_df['PCB.hasParent_MODULE'].isna()
+    flex_not_grav  = ~triplet_flex_df['PCB.stages'].apply(_flex_has, code='PCB/GRAVEYARD')
+
+    flex_ready_base = (
+        flex_current.isin({'PCB_RECEPTION_MODULE_SITE', 'COMPLETE'}) &
+        flex_no_parent & flex_not_grav
+    )
+    flex_ready_pfm = (
+        (flex_last == 'PCB_READY_FOR_MODULE') &
+        flex_no_parent & flex_not_grav
+    )
+    flex_unasm = (
+        triplet_flex_df[flex_ready_base | flex_ready_pfm]
+        .groupby('PCB.cluster_code')
+        .size()
+        .reindex(tally.index, fill_value=0)
+    )
+
+    tally['Total'] = tally.sum(axis=1)
+    tally.insert(0, 'BM_UNASM',   bm_unasm)
+    tally.insert(0, 'FLEX_UNASM', flex_unasm)
+    tally.index   = [TRIPLET_CLUSTER_LABELS[c] for c in tally.index]
+    tally.columns = [STAGE_SHORT.get(c, c) for c in tally.columns]
+    return tally
+
+
+def make_triplet_location_tallies(triplet_df, triplet_bm_df, triplet_flex_df):
+    """Location tally per triplet cluster."""
+    df = triplet_df.copy()
+    df['current_stage'] = df['MODULE.currentStage_code'].map(_normalize_stage_code).replace(STAGE_MERGE)
+    df = df[df['current_stage'].notna() & df['MODULE.cluster_code'].notna()]
+
+    def _bm_last_code(stages):
+        return next((s.get('code') for s in reversed(stages) if s.get('code')), None)
+
+    bm_last      = triplet_bm_df['BARE_MODULE.stages'].apply(_bm_last_code)
+    bm_no_parent = triplet_bm_df['BARE_MODULE.hasParent_MODULE'].isna()
+    bm_is_unasm  = bm_last.isin(UNASM_BM_STAGES)
+    bm_ready     = triplet_bm_df[bm_no_parent & bm_is_unasm].copy()
+
+    def _flex_current_stage(stages):
+        for s in reversed(stages):
+            code = s.get('code') or s.get('stage', '')
+            if code and code != 'UNHAPPY':
+                return code
+        return None
+
+    def _flex_last_stage(stages):
+        for s in reversed(stages):
+            code = s.get('code') or s.get('stage', '')
+            if code:
+                return code
+        return None
+
+    def _flex_has(stages, code):
+        return any(s.get('code') == code or s.get('stage') == code for s in stages)
+
+    flex_current   = triplet_flex_df['PCB.stages'].apply(_flex_current_stage)
+    flex_last      = triplet_flex_df['PCB.stages'].apply(_flex_last_stage)
+    flex_no_parent = triplet_flex_df['PCB.hasParent_MODULE'].isna()
+    flex_not_grav  = ~triplet_flex_df['PCB.stages'].apply(_flex_has, code='PCB/GRAVEYARD')
+    flex_ready = triplet_flex_df[
+        (flex_current.isin({'PCB_RECEPTION_MODULE_SITE', 'COMPLETE'}) & flex_no_parent & flex_not_grav) |
+        ((flex_last == 'PCB_READY_FOR_MODULE') & flex_no_parent & flex_not_grav)
+    ]
+
+    def _get_current_inst(locs):
+        if locs is None or (hasattr(locs, '__len__') and len(locs) == 0):
+            return None
+        last = locs[-1]
+        return last.get('institution', None) if isinstance(last, dict) else None
+
+    df['current_inst'] = df['MODULE.locations'].apply(_get_current_inst)
+    df['current_inst'] = df['current_inst'].fillna(df['MODULE.institution_code'])
+
+    result = {}
+    for cluster in TRIPLET_CLUSTERS:
+        df_c = df[df['MODULE.cluster_code'] == cluster]
+        if df_c.empty:
+            stage_pivot = pd.DataFrame(columns=STAGE_DISPLAY)
+        else:
+            stage_pivot = (
+                df_c.groupby(['current_inst', 'current_stage'])
+                .size()
+                .unstack(fill_value=0)
+            )
+            for col in STAGE_DISPLAY:
+                if col not in stage_pivot.columns:
+                    stage_pivot[col] = 0
+            stage_pivot = stage_pivot[[c for c in STAGE_DISPLAY if c in stage_pivot.columns]]
+
+        bm_c        = bm_ready[bm_ready['BARE_MODULE.cluster_code'] == cluster]
+        bm_by_loc   = bm_c.groupby('BARE_MODULE.currentLocation_code').size()
+        flex_c      = flex_ready[flex_ready['PCB.cluster_code'] == cluster]
+        flex_by_loc = flex_c.groupby('PCB.currentLocation_code').size()
+
+        all_locs = sorted(set(stage_pivot.index) | set(bm_by_loc.index) | set(flex_by_loc.index))
+        if not all_locs:
+            continue
+
+        stage_pivot = stage_pivot.reindex(all_locs, fill_value=0)
+        stage_pivot['Total'] = stage_pivot[[c for c in STAGE_DISPLAY if c in stage_pivot.columns]].sum(axis=1)
+        stage_pivot.insert(0, 'BM_UNASM',   bm_by_loc.reindex(stage_pivot.index, fill_value=0))
+        stage_pivot.insert(0, 'FLEX_UNASM', flex_by_loc.reindex(stage_pivot.index, fill_value=0))
+        stage_pivot.columns  = [STAGE_SHORT.get(c, c) for c in stage_pivot.columns]
+        stage_pivot.index.name = 'Location'
+        result[cluster] = stage_pivot
+
+    return result
+
+
+def _inject_into_html(html_path, table_html, batch_tallies, all_batches_html, location_tallies=None, data_date=None, recent_activity_html=None, recent_site_tallies=None,
+                      triplet_table_html=None, triplet_location_tallies=None, triplet_recent_activity_html=None, triplet_recent_site_tallies=None):
     html = Path(html_path).read_text(encoding='utf-8')
 
     if data_date is not None:
@@ -590,6 +755,62 @@ def _inject_into_html(html_path, table_html, batch_tallies, all_batches_html, lo
             html, flags=re.DOTALL,
         )
 
+    if recent_site_tallies:
+        for cluster, tally in recent_site_tallies.items():
+            site_html = _render_html_table(tally, row_header='Site')
+            html = re.sub(
+                rf'<!-- RECENT-SITE-TABLE-{cluster}-START -->.*?<!-- RECENT-SITE-TABLE-{cluster}-END -->',
+                f'<!-- RECENT-SITE-TABLE-{cluster}-START -->\n{site_html}\n<!-- RECENT-SITE-TABLE-{cluster}-END -->',
+                html, flags=re.DOTALL,
+            )
+
+    # ── Triplet injections ────────────────────────────────────────────────────
+    if triplet_table_html is not None:
+        if data_date is not None:
+            ts_html = f'<p style="font-size:12px; color:#888; margin-bottom:10px;">Data as of {data_date}</p>'
+            html = re.sub(
+                r'<!-- TRIP-INV-TIMESTAMP-START -->.*?<!-- TRIP-INV-TIMESTAMP-END -->',
+                f'<!-- TRIP-INV-TIMESTAMP-START -->\n{ts_html}\n<!-- TRIP-INV-TIMESTAMP-END -->',
+                html, flags=re.DOTALL,
+            )
+        html = re.sub(
+            r'<!-- TRIP-INV-TABLE-START -->.*?<!-- TRIP-INV-TABLE-END -->',
+            f'<!-- TRIP-INV-TABLE-START -->\n{triplet_table_html}\n<!-- TRIP-INV-TABLE-END -->',
+            html, flags=re.DOTALL,
+        )
+
+    if triplet_location_tallies:
+        for cluster, tally in triplet_location_tallies.items():
+            loc_html = _render_html_table(tally, row_header='Location')
+            html = re.sub(
+                rf'<!-- TRIP-LOC-TABLE-{cluster}-START -->.*?<!-- TRIP-LOC-TABLE-{cluster}-END -->',
+                f'<!-- TRIP-LOC-TABLE-{cluster}-START -->\n{loc_html}\n<!-- TRIP-LOC-TABLE-{cluster}-END -->',
+                html, flags=re.DOTALL,
+            )
+
+    if triplet_recent_activity_html is not None:
+        if data_date is not None:
+            ts_html = f'<p style="font-size:12px; color:#888; margin-bottom:10px;">Data as of {data_date}</p>'
+            html = re.sub(
+                r'<!-- TRIP-RECENT-TIMESTAMP-START -->.*?<!-- TRIP-RECENT-TIMESTAMP-END -->',
+                f'<!-- TRIP-RECENT-TIMESTAMP-START -->\n{ts_html}\n<!-- TRIP-RECENT-TIMESTAMP-END -->',
+                html, flags=re.DOTALL,
+            )
+        html = re.sub(
+            r'<!-- TRIP-RECENT-TABLE-START -->.*?<!-- TRIP-RECENT-TABLE-END -->',
+            f'<!-- TRIP-RECENT-TABLE-START -->\n{triplet_recent_activity_html}\n<!-- TRIP-RECENT-TABLE-END -->',
+            html, flags=re.DOTALL,
+        )
+
+    if triplet_recent_site_tallies:
+        for cluster, tally in triplet_recent_site_tallies.items():
+            site_html = _render_html_table(tally, row_header='Site')
+            html = re.sub(
+                rf'<!-- TRIP-RECENT-SITE-TABLE-{cluster}-START -->.*?<!-- TRIP-RECENT-SITE-TABLE-{cluster}-END -->',
+                f'<!-- TRIP-RECENT-SITE-TABLE-{cluster}-START -->\n{site_html}\n<!-- TRIP-RECENT-SITE-TABLE-{cluster}-END -->',
+                html, flags=re.DOTALL,
+            )
+
     Path(html_path).write_text(html, encoding='utf-8')
 
 
@@ -597,8 +818,8 @@ def main():
     out_dir = Path("inventory")
     out_dir.mkdir(exist_ok=True)
 
-    module_df, bm_df, flex_df, data_date = load_data()
-    module_df, bm_df, flex_df = filter_components(module_df, bm_df, flex_df)
+    module_df, bm_df_raw, flex_df_raw, data_date = load_data()
+    module_df, bm_df, flex_df = filter_components(module_df, bm_df_raw, flex_df_raw)
     module_df, bm_df          = apply_cern_japan_cluster(module_df, bm_df)
 
     quad_df = module_df[module_df['MODULE.type_code'].str.contains('QUAD', na=False)]
@@ -624,6 +845,39 @@ def main():
     recent_tally.index = [CLUSTER_LABELS.get(c, c) for c in recent_tally.index]
     recent_tally.to_csv(out_dir / "recent_activity.csv")
 
+    recent_site_tallies = {}
+    for cluster in CLUSTERS:
+        site_tally = modules_last_month_by_site(quad_df[quad_df['MODULE.cluster_code'] == cluster])
+        if not site_tally.empty:
+            recent_site_tallies[cluster] = site_tally
+            site_tally.to_csv(out_dir / f"recent_activity_{cluster}.csv")
+
+    # ── Triplet inventory ─────────────────────────────────────────────────────
+    triplet_bm_df   = filter_triplet_bms(bm_df_raw)
+    triplet_flex_df = filter_triplet_flexes(flex_df_raw)
+    triplet_df = module_df[module_df['MODULE.type_code'].str.contains('TRIPLET', na=False)].copy()
+    triplet_df['MODULE.cluster_code'] = triplet_df['MODULE.type_code'].map(TRIPLET_TYPE_TO_CLUSTER)
+
+    triplet_tally = make_triplet_stage_tally(triplet_df, triplet_bm_df, triplet_flex_df)
+    triplet_tally.to_csv(out_dir / "triplet_stage_tally.csv")
+    print("\nTriplet tally:")
+    print(triplet_tally.to_string())
+
+    triplet_location_tallies = make_triplet_location_tallies(triplet_df, triplet_bm_df, triplet_flex_df)
+    for cluster, lt in triplet_location_tallies.items():
+        lt.to_csv(out_dir / f"triplet_location_inventory_{cluster}.csv")
+
+    triplet_recent_tally = triplet_modules_last_month(triplet_df, TRIPLET_CLUSTERS)
+    triplet_recent_tally.index = [TRIPLET_CLUSTER_LABELS.get(c, c) for c in triplet_recent_tally.index]
+    triplet_recent_tally.to_csv(out_dir / "triplet_recent_activity.csv")
+
+    triplet_recent_site_tallies = {}
+    for cluster in TRIPLET_CLUSTERS:
+        site_tally = triplet_modules_last_month_by_site(triplet_df[triplet_df['MODULE.cluster_code'] == cluster])
+        if not site_tally.empty:
+            triplet_recent_site_tallies[cluster] = site_tally
+            site_tally.to_csv(out_dir / f"triplet_recent_activity_{cluster}.csv")
+
     _inject_into_html(
         "index.html",
         _render_html_table(tally),
@@ -632,6 +886,11 @@ def main():
         location_tallies=location_tallies,
         data_date=data_date,
         recent_activity_html=_render_html_table(recent_tally),
+        recent_site_tallies=recent_site_tallies,
+        triplet_table_html=_render_html_table(triplet_tally),
+        triplet_location_tallies=triplet_location_tallies,
+        triplet_recent_activity_html=_render_html_table(triplet_recent_tally),
+        triplet_recent_site_tallies=triplet_recent_site_tallies,
     )
     print("Injected tables into index.html")
 

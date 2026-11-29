@@ -20,6 +20,24 @@ python3 moduleProductionPlots.py
 python3 make_inventory.py
 ```
 
+**`optimize_bm_distribution.py`** — Recommends how to split upcoming quad BM batches (default Advafab 24 + 25) between clusters. Downloads the production-plan sheet's *BM (quads) by batches* and *Cluster Capacity* tabs (cached in `metadata/sheet_cache/`, `--offline` to reuse). Combines them with parquet BM stock, pending arrivals, measured shipping lags (sheet date → BM arrival at the cluster), and assembly rates. A leximin MILP equalises how far each cluster falls behind its required pace (BMs still to build by Jul 2027). USA thin + thick share one line. Writes `plots/bm_distribution/` and `output/bm_distribution_summary.csv`:
+```bash
+python3 optimize_bm_distribution.py [--batches Advafab:24 Advafab:25] [--rate demonstrated|claimed] [--horizon 2027-01-31] [--pack 9]
+# optimize the Nov batches together with the Dec batches (held at CERN until --held-until)
+python3 optimize_bm_distribution.py --batches Advafab:24 Advafab:25 Advafab:26 Advafab:27 HPK:19 HPK:20 IZM:31 --horizon 2027-03-31
+```
+Sheet rows whose notes say "after the holidays" ship on `--held-until` (default 2027-01-12). `--shutdown` (default 2026-12-21:2027-01-03) stops all assembly over Christmas/New Year. Gel packs of 9 apply to Advafab only. IZM batches go to Germany BMBF or MPP only (`VENDOR_CLUSTERS`). `--future vendor:name:size:ship-date` adds batches not yet in the sheet.
+
+**`optimize_flex_distribution.py`** — Flex analogue of the BM optimizer. Splits the TBC rows of the production sheet's *OS Flex by batches* tab across the flex QC sites (Chile, Lecce, Siegen, Oklahoma, UK). It models each QC site's queue, throughput (`--qc-rate claimed` from *Flex Distribution*, or demonstrated) and yield. Good flexes are routed to the site's clusters (`QC_ROUTES`) after the measured shipping lag, and assembled at the same pace as the BM optimizer. Targets come from the flex planning sheet (`FLEX_SHEET_ID`). It prints a cross-check of that sheet against the DB, plus flexes currently at each QC site. HR flexes ship in packets of 50. The new 1000/month flex order is not modelled:
+```bash
+python3 optimize_flex_distribution.py [--batches N12b N13b HR3] [--qc-rate claimed|demonstrated] [--horizon 2027-05-31]
+```
+
+**`plot_flex_status.py`** — `plots/flex_status_L2.png`, "OS Flexes (Technomec-Norbit + NCAB-GO)": cumulative populated / QC-ed total / QC-ed good (`PCB_READY_FOR_MODULE`) / received at module site / assembled (parent `MODULE.cts`) vs. time, with lines at 11,900 bare flexes ordered and 9,441 to assemble. No bare line: the N12b/N13/N13b bare PCBs (1,648) are not registered in the DB yet. Only BOM 22 / design 4 quad PCBs from NCAB or Tecnomec production batches (plus GO0); HR batches are left out. QC-ed total adds QC failures: the first UNHAPPY or PCB/GRAVEYARD after PCB_QC with no READY before it (bare-reception rejects are not counted). Populated date = date in the batch name, because `PCB_POPULATION` sign-offs are bulk-entered at QC reception. `Dummybatch_N4+N5_Chile` uses N5's date. A flex that reached a later step counts as having passed the earlier ones by then:
+```bash
+python3 plot_flex_status.py
+```
+
 **`publish.sh`** — Syncs `index.html`, `plots/`, and `inventory/` to `kdipetri@lxplus.cern.ch:/eos/user/k/kdipetri/www/moduleProduction`. Requires valid Kerberos ticket (`kinit kdipetri@CERN.CH`).
 
 **`modules.py`** — Streamlit dashboard (separate pipeline). Requires `dashboard.apps.utils.*` from `module-qc-statistical-tools` repo on `PYTHONPATH`.
@@ -116,6 +134,10 @@ All plots go to `plots/`. Per-cluster plots use suffix `_PIXEL_MODULE_<CLUSTER>.
 |---|---|---|
 | `monthly_modules[_CLUSTER].png` | `create_monthly_production` | Bar chart, stages as colors in `STAGE_COLORS` |
 | `cumulative_pipeline[_CLUSTER].png` | `_plot_cumulative_pipeline` / `create_cumulative_all_clusters` | Line chart; BM/Flex dotted |
+| `monthly_modules[_PIXEL_MODULE_USA]_{thin,thick}.png`, `cumulative_pipeline[_PIXEL_MODULE_USA]_{thin,thick}.png` | same functions, inputs from `split_quads_by_thickness()` | Thin = L1 quads (100 µm, `L1_QUAD_MODULE` / L1 sensor tile / PCB design v5, USA only); thick = outer-system quads |
+| `graveyard_bad_flags_by_month.png` | `plot_flags.create_graveyard_flags_by_month` | GRAVEYARD quads: BAD flag category × assembly month (`MODULE.cts`); categories in `BAD_FLAG_CATEGORIES` match the dashboard's "BAD Flags for GRAVEYARD Modules" plot |
+| `graveyard_bad_flags_cumulative[_fraction].png` | `plot_flags.create_graveyard_flags_cumulative` | Cumulative GRAVEYARD quads per flag category vs. `MODULE.cts`, black = total; `_fraction` divides by all quads created up to each date |
+| `graveyard_bad_flags_{monthly,quarterly}[_fraction].png` | `plot_flags.create_graveyard_flags_monthly` (`freq='M'`/`'Q'`) | Legend counts = all GRAVEYARD modules with a flag in that group (incl. those stacked in "Multiple"); Stacked bars per assembly month, using the coarser `STACKED_GROUPS` (Assembly/Wirebonding, Coating/(Un)masking, Testing/TC/WB Protection/Other merged); each module in one segment (its single category, "Multiple categories", or "No BAD category flag") so stacks sum to the GRAVEYARD total; `_fraction` divides by quads assembled that month |
 | `stage_duration_summary[_short]_CLUSTER.png` | `create_stage_duration_summary` | Median ± IQR error bars |
 | `batch_duration_CLUSTER.png` | `create_batch_duration_plot` | Median ± IQR per batch; fraction-completed right axis |
 | `duration_STAGEA_STAGEB.png` | `create_stage_duration_histograms` | Overlaid KDE/histogram per cluster |

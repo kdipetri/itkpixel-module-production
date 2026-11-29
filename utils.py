@@ -33,8 +33,38 @@ def map_institution_to_group(institution):
     return _institution_lookup().get(institution)
 
 
-def assign_clusters_from_locations(locations_series, target_stages, fallback_series):
-    lookup = _institution_lookup()
+@lru_cache(maxsize=None)
+def _triplet_institution_lookup():
+    """Institution → triplet cluster map (for BM location-based assignment)."""
+    cluster_map = load_json("metadata/cluster_maps_TRIPLET.json")
+    return {inst: cluster
+            for cluster, insts in cluster_map.items() if insts
+            for inst in insts}
+
+
+def map_institution_to_triplet(institution):
+    return _triplet_institution_lookup().get(institution)
+
+
+# Triplet module type_code → cluster code (flavor is authoritative for assembled modules).
+TRIPLET_TYPE_TO_CLUSTER = {
+    'TRIPLET_L0_RING0_MODULE':   'TRIPLET_RING0',
+    'TRIPLET_L0_RING0.5_MODULE': 'TRIPLET_RING0P5',
+    'TRIPLET_L0_STAVE_MODULE':   'TRIPLET_STAVE',
+}
+
+# Triplet PCB type_code → cluster code.
+TRIPLET_FLEX_TYPE_TO_CLUSTER = {
+    'TRIPLET_L0_R0_PCB':    'TRIPLET_RING0',
+    'TRIPLET_L0_R0.5_PCB':  'TRIPLET_RING0P5',
+    'TRIPLET_L0_STAVE_PCB': 'TRIPLET_STAVE',
+}
+
+
+def assign_clusters_from_locations(locations_series, target_stages, fallback_series,
+                                   lookup=None):
+    if lookup is None:
+        lookup = _institution_lookup()
     result = []
     for locs, fallback in zip(locations_series, fallback_series):
         cluster = None
@@ -108,6 +138,27 @@ def get_earliest_stage_timestamp(stage_list, stage_name):
     return min(timestamps) if timestamps else None
 
 
+def get_bm_reception_ts(stages, locations, cluster_code):
+    """Return the bare-module reception timestamp.
+
+    Primary: earliest BAREMODULERECEPTION entry in stages.
+    Fallback: dateTime of the *last* BAREMODULEASSEMBLY location entry whose
+    institution maps to the BM's own cluster.  This covers sites that stopped
+    registering a separate BAREMODULERECEPTION stage and only record
+    BAREMODULEASSEMBLY; using the last entry at the home cluster skips
+    CERN_TRANSIT and other intermediate hops.
+    """
+    ts = get_earliest_stage_timestamp(stages, 'BAREMODULERECEPTION')
+    if ts is not None:
+        return ts
+    lookup = _institution_lookup()
+    last_home = None
+    for loc in (locations if locations is not None else []):
+        if loc.get('stage') == 'BAREMODULEASSEMBLY' and lookup.get(loc.get('institution')) == cluster_code:
+            last_home = loc.get('dateTime')
+    return last_home
+
+
 def add_data_timestamp(fig, date):
     if date is not None:
         fig.text(0.99, 0.01, f"Data: {date}", ha='right', va='bottom', fontsize=9, color='gray')
@@ -120,6 +171,8 @@ def _fmt_stage(name):
 def _shorten_batch_name(name):
     date_match = re.search(r'\(([^)]+)\)', name)
     date = date_match.group(1) if date_match else ''
+    # Drop annotations around the date: "new UBM vendor - Apr 26", "Oct 2025 with laser pre-grooving"
+    date = date.split(' - ')[-1].split(' with ')[0].strip()
     for full, abbr in [
         ('January', 'Jan'), ('February', 'Feb'), ('March', 'Mar'), ('April', 'Apr'),
         ('May', 'May'), ('June', 'Jun'), ('July', 'Jul'), ('August', 'Aug'),
@@ -127,11 +180,12 @@ def _shorten_batch_name(name):
     ]:
         date = date.replace(full, abbr)
 
-    batch_match = re.search(r'batch (\d+)', name)
+    batch_match = re.search(r'batch (\d+(?:\.\d+)?)', name)
     batch_num = batch_match.group(1) if batch_match else ''
 
     vendor_raw = name.split('Quad')[0].strip()
     vendor_raw = re.sub(r'HPK-HPK in-kind', 'HPK', vendor_raw)
+    vendor_raw = re.sub(r'HPK-HPK CERN order', 'HPK-CERN', vendor_raw)
     vendor_raw = re.sub(r'\bV2\b|\bthin\b|\bplanar\b', '', vendor_raw)
     vendor = ' '.join(vendor_raw.split())
     if vendor.startswith('Advafab'):
