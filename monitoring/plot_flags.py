@@ -84,11 +84,13 @@ def create_graveyard_flags_by_month(df, base_path, title='All Clusters — Quads
 
 
 def create_graveyard_flags_cumulative(df, base_path, title='All Clusters — Quads', data_date=None,
-                                      fraction=False):
+                                      fraction=False, ref=None):
     """Cumulative GRAVEYARD modules vs. module creation date (MODULE.cts), one line per
     BAD flag category plus a black total line. Empty categories are left out.
-    fraction=True divides by all modules in df created up to that date."""
-    gy = df[df['MODULE.currentStage_code'].str.endswith('GRAVEYARD', na=False)]
+    fraction=True divides by all modules in df created up to that date.
+    ref: frame whose categories fix the line colours (pass all quads so per-cluster plots
+    use the same colour for a category as the all-cluster plot)."""
+    gy = _graveyard(df)
     if gy.empty:
         return
     created = pd.to_datetime(gy['MODULE.cts'], utc=True)
@@ -97,9 +99,9 @@ def create_graveyard_flags_cumulative(df, base_path, title='All Clusters — Qua
     fig, ax = plt.subplots(figsize=(10, 5.5))
     counts = []
     series = [('Total GRAVEYARD', created, 'black', 2.5)]
-    series += [(cat, created[cats.apply(lambda cs, c=cat: c in cs)], f'C{i}', 1.8)
-               for i, cat in enumerate(c for c in BAD_FLAG_CATEGORIES
-                                       if cats.apply(lambda cs, c=c: c in cs).any())]
+    color_of = _category_colors(df if ref is None else ref)
+    series += [(cat, created[cats.apply(lambda cs, c=cat: c in cs)], color_of[cat], 1.8)
+               for cat in BAD_FLAG_CATEGORIES if cats.apply(lambda cs, c=cat: c in cs).any()]
     # Common weekly range so every line runs to the end of the data
     all_created = (pd.Series(1, index=pd.to_datetime(df['MODULE.cts'], utc=True).dropna().sort_values())
                    .resample('W').sum())
@@ -138,6 +140,20 @@ def create_graveyard_flags_cumulative(df, base_path, title='All Clusters — Qua
     plt.close(fig)
 
 
+def _graveyard(df):
+    return df[df['MODULE.currentStage_code'].str.endswith('GRAVEYARD', na=False)]
+
+
+def _category_colors(ref):
+    """Line colour per fine category: C0, C1, ... over the categories present in ref."""
+    cats = _graveyard(ref)['MODULE.flags'].apply(_flag_categories)
+    present = [c for c in BAD_FLAG_CATEGORIES if cats.apply(lambda cs, c=c: c in cs).any()]
+    colors = {c: f'C{i}' for i, c in enumerate(present)}
+    for c in BAD_FLAG_CATEGORIES:  # categories absent from ref but present in a subset
+        colors.setdefault(c, f'C{len(colors) % 10}')
+    return colors
+
+
 # Coarser groups for the stacked monthly bars: merged group -> member categories.
 # Unlisted categories keep their own segment.
 STACKED_GROUPS = {
@@ -163,6 +179,45 @@ def _exclusive_category(cats):
     return MULTIPLE_CATEGORIES if cats else NO_CATEGORY
 
 
+def _group_order():
+    order = []   # stacking order: category order, merged groups at their first member's position
+    for c in BAD_FLAG_CATEGORIES:
+        g = _TO_GROUP.get(c, c)
+        if g not in order:
+            order.append(g)
+    return order
+
+
+def _segments(gy):
+    """(groups, seg): each module's set of merged flag groups and its single stacked segment."""
+    groups = gy['MODULE.flags'].apply(lambda f: {_TO_GROUP.get(c, c) for c in _flag_categories(f)})
+    return groups, groups.apply(_exclusive_category)
+
+
+def _segment_colors(ref):
+    """Colour per stacked segment, assigned over the groups present in ref (all quads), so
+    every cluster/site plot uses the same colours as the all-cluster plot."""
+    _, seg = _segments(_graveyard(ref))
+    present = [c for c in _group_order() if (seg == c).any()]
+    colors = dict(zip(present, STACKED_PALETTE))
+    for c in _group_order():
+        colors.setdefault(c, STACKED_PALETTE[len(colors) % len(STACKED_PALETTE)])
+    colors[MULTIPLE_CATEGORIES] = MULTIPLE_COLOR
+    colors[NO_CATEGORY] = NO_CATEGORY_COLOR
+    return colors
+
+
+def _stack_segments(seg, colors):
+    segs = [c for c in _group_order() if (seg == c).any()]
+    return segs + [c for c in (MULTIPLE_CATEGORIES, NO_CATEGORY) if (seg == c).any()]
+
+
+def _legend_counts(groups, seg, segments):
+    """Legend count per segment: every module with a flag in that group (incl. 'Multiple')."""
+    return [int((seg == c).sum()) if c in (MULTIPLE_CATEGORIES, NO_CATEGORY)
+            else int(groups.apply(lambda gs, c=c: c in gs).sum()) for c in segments]
+
+
 def _footnote_under_legend(fig, ax, legend, lines, max_fontsize=11):
     """Footnote at the bottom right of the axes, left-aligned with the legend and scaled so its
     widest line spans the legend's width. One line per point."""
@@ -180,49 +235,37 @@ def _footnote_under_legend(fig, ax, legend, lines, max_fontsize=11):
 
 
 def create_graveyard_flags_monthly(df, base_path, title='All Clusters — Quads', data_date=None,
-                                   fraction=False, freq='M'):
+                                   fraction=False, freq='M', ref=None):
     """Stacked bars of GRAVEYARD modules per assembly month (MODULE.cts), or per quarter
     with freq='Q'. Each module sits in
     one segment: its BAD flag category, 'Multiple categories', or 'No BAD category flag', so a
     stack's height is that month's GRAVEYARD total. fraction=True divides by all modules in df
-    assembled that month."""
-    gy = df[df['MODULE.currentStage_code'].str.endswith('GRAVEYARD', na=False)]
+    assembled that month. ref: frame that fixes the segment colours (default: df)."""
+    gy = _graveyard(df)
     if gy.empty:
         return
     all_month = pd.to_datetime(df['MODULE.cts'], utc=True).dropna().dt.tz_localize(None).dt.to_period(freq)
     month = pd.to_datetime(gy['MODULE.cts'], utc=True).dt.tz_localize(None).dt.to_period(freq)
-    groups = gy['MODULE.flags'].apply(lambda f: {_TO_GROUP.get(c, c) for c in _flag_categories(f)})
-    seg = groups.apply(_exclusive_category)
+    groups, seg = _segments(gy)
     months = pd.period_range(all_month.min(), all_month.max(), freq=freq)
     quarterly = freq == 'Q'
     unit = 'quarter' if quarterly else 'month'
     assembled = all_month.value_counts().reindex(months, fill_value=0)
 
-    order = []   # stacking order: category order, merged groups at their first member's position
-    for c in BAD_FLAG_CATEGORIES:
-        g = _TO_GROUP.get(c, c)
-        if g not in order:
-            order.append(g)
-    segments = [c for c in order if (seg == c).any()]
-    colors = dict(zip(segments, STACKED_PALETTE))
-    colors[MULTIPLE_CATEGORIES] = MULTIPLE_COLOR
-    colors[NO_CATEGORY] = NO_CATEGORY_COLOR
-    segments += [c for c in (MULTIPLE_CATEGORIES, NO_CATEGORY) if (seg == c).any()]
+    colors = _segment_colors(df if ref is None else ref)
+    segments = _stack_segments(seg, colors)
 
     fig, ax = plt.subplots(figsize=(10, 5.5))
     x = np.arange(len(months))
     bottom = np.zeros(len(months))
-    counts = []
     for c in segments:
         per_month = month[seg == c].value_counts().reindex(months, fill_value=0)
         y = (per_month / assembled.where(assembled > 0)).fillna(0) if fraction else per_month
         y = y.to_numpy(dtype=float)
         ax.bar(x, y, bottom=bottom, width=0.8, color=colors[c], edgecolor='white', linewidth=0.5, label=c)
         bottom += y
-        # Legend: every module with a flag in this group, including those stacked in 'Multiple'
-        in_group = groups.apply(lambda gs, c=c: c in gs) if c in colors and c not in (
-            MULTIPLE_CATEGORIES, NO_CATEGORY) else seg == c
-        counts.append(int(in_group.sum()))
+    # Legend: every module with a flag in this group, including those stacked in 'Multiple'
+    counts = _legend_counts(groups, seg, segments)
     if quarterly:
         ax.set_xticks(x, [f'Q{p.quarter}\n{p.year}' for p in months], fontsize=12)
         ax.set_xlabel('Quarter Assembled')
@@ -231,7 +274,7 @@ def create_graveyard_flags_monthly(df, base_path, title='All Clusters — Quads'
                       rotation_mode='anchor', fontsize=11)
         ax.set_xlabel('Month Assembled')
     ax.grid(axis='x', visible=False)
-    ax.set_ylim(0, bottom.max() * 1.05)
+    ax.set_ylim(0, max(bottom.max(), 1e-9) * 1.05)
     # Legend lists the top of the stack first
     legend_kw = dict(fontsize=11, loc='upper left', bbox_to_anchor=(1.01, 1.0), reverse=True)
     legend = _legend_with_counts(ax, counts, **legend_kw)
@@ -247,6 +290,55 @@ def create_graveyard_flags_monthly(df, base_path, title='All Clusters — Quads'
         ax.set_ylabel(f'# Modules / {unit.capitalize()}')
     if quarterly:
         notes.append(f'Last quarter is partial (data to {data_date})' if data_date else 'Last quarter is partial')
+    ax.text(0.0, 1.02, f'BAD Flags for GRAVEYARD Modules ({title})', transform=ax.transAxes, fontsize=16)
+    fig.tight_layout()
+    _footnote_under_legend(fig, ax, legend, notes)
+    add_data_timestamp(fig, data_date)
+    fig.savefig(base_path)
+    plt.close(fig)
+
+
+def create_graveyard_flags_by_group(df, base_path, group_col, title='All Clusters — Quads', data_date=None,
+                                    label_fn=str, ref=None, group_name='Cluster'):
+    """Stacked bars per cluster or site: GRAVEYARD modules by BAD flag segment, as a fraction
+    of all quads in df in that group (same segments and colours as the monthly bars), plus an
+    'All' bar. Groups sorted by number of quads, largest first."""
+    df = df[df[group_col].notna()]
+    gy = _graveyard(df)
+    if gy.empty:
+        return
+    groups, seg = _segments(gy)
+    colors = _segment_colors(df if ref is None else ref)
+    segments = _stack_segments(seg, colors)
+    n_all = df[group_col].value_counts()
+    keys = list(n_all.index)
+    labels = [f'{label_fn(k)}\n(n={n_all[k]:,})' for k in keys] + [f'All\n(n={len(df):,})']
+
+    fig, ax = plt.subplots(figsize=(max(10, 1.15 * len(keys) + 4.5), 5.5))
+    x = np.append(np.arange(len(keys)), len(keys) + 0.6)
+    bottom = np.zeros(len(x))
+    for c in segments:
+        per = gy.loc[seg == c, group_col].value_counts().reindex(keys, fill_value=0)
+        y = np.append((per / n_all.reindex(keys)).to_numpy(dtype=float), (seg == c).sum() / len(df))
+        ax.bar(x, y, bottom=bottom, width=0.75, color=colors[c], edgecolor='white', linewidth=0.5, label=c)
+        bottom += y
+    for xi, tot in zip(x, bottom):
+        ax.text(xi, tot, f'{tot:.1%}', ha='center', va='bottom', fontsize=10)
+    ax.axvline(len(keys) - 0.2, color='#888888', linestyle=':', linewidth=1.2)
+    ax.set_xticks(x, labels, fontsize=10 if len(keys) > 6 else 11)
+    ax.set_xlabel(group_name)
+    ax.grid(axis='x', visible=False)
+    ax.set_ylim(0, max(bottom.max(), 1e-9) * 1.12)
+    ax.set_ylabel('Fraction of Modules Assembled')
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f'{v:.0%}'))
+    legend = _legend_with_counts(ax, _legend_counts(groups, seg, segments),
+                                 fontsize=11, loc='upper left', bbox_to_anchor=(1.01, 1.0), reverse=True)
+    notes = [f'Stack = GRAVEYARD total ({len(gy):,} modules)',
+             'Flags in several categories → "Multiple categories"',
+             'Legend: all modules with flags in that category',
+             f'Fraction of all quads assembled in the {group_name.lower()}']
+    if group_name == 'Site':
+        notes.append('Site = assembly site (MODULE.institution_code)')
     ax.text(0.0, 1.02, f'BAD Flags for GRAVEYARD Modules ({title})', transform=ax.transAxes, fontsize=16)
     fig.tight_layout()
     _footnote_under_legend(fig, ax, legend, notes)

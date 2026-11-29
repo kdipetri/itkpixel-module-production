@@ -12,7 +12,8 @@ from itkprod.components import (
     split_quads_by_thickness,
 )
 from plot_flags import (
-    create_graveyard_flags_by_month, create_graveyard_flags_cumulative, create_graveyard_flags_monthly,
+    create_graveyard_flags_by_group, create_graveyard_flags_by_month, create_graveyard_flags_cumulative,
+    create_graveyard_flags_monthly,
 )
 from plot_duration import (
     STAGE_PAIRS,
@@ -78,6 +79,12 @@ THICKNESS_TARGETS = {
 }
 THICKNESS_YMAX = {'thin': 400}
 THICKNESS_XMIN = {'thin': '2026-05-01'}
+
+CLUSTER_NAMES = {
+    "PIXEL_MODULE_JAPAN": "Japan", "PIXEL_MODULE_CERN_JAPAN": "Japan-CERN", "PIXEL_MODULE_FRANCE": "France",
+    "PIXEL_MODULE_GERMANY_BMBF": "Germany BMBF", "PIXEL_MODULE_UK": "UK", "PIXEL_MODULE_USA": "USA",
+    "PIXEL_MODULE_ITALY": "Italy", "PIXEL_MODULE_CERN": "CERN", "PIXEL_MODULE_GERMANY_MPI": "Germany MPI",
+}
 
 TRIPLET_CLUSTERS = ["TRIPLET_RING0", "TRIPLET_RING0P5", "TRIPLET_STAVE"]
 
@@ -263,6 +270,22 @@ def main():
                                    title="All Clusters — Quads", data_date=data_date, freq='Q')
     create_graveyard_flags_monthly(quad_df, f"{PLOTS}/graveyard_bad_flags_quarterly_fraction.png",
                                    title="All Clusters — Quads", data_date=data_date, fraction=True, freq='Q')
+    create_graveyard_flags_by_group(quad_df, f"{PLOTS}/graveyard_bad_flags_by_cluster.png", 'MODULE.cluster_code',
+                                    title="All Clusters — Quads", data_date=data_date,
+                                    label_fn=lambda c: CLUSTER_NAMES.get(c, c), group_name='Cluster')
+    # Per cluster (colours fixed by the all-cluster data via ref=quad_df)
+    for cluster in CLUSTERS:
+        df_cluster = quad_df[quad_df['MODULE.cluster_code'] == cluster]
+        title = f"{CLUSTER_NAMES[cluster]} — Quads"
+        kw = dict(title=title, data_date=data_date, ref=quad_df)
+        create_graveyard_flags_monthly(df_cluster, f"{PLOTS}/graveyard_bad_flags_quarterly_fraction_{cluster}.png",
+                                       fraction=True, freq='Q', **kw)
+        create_graveyard_flags_monthly(df_cluster, f"{PLOTS}/graveyard_bad_flags_monthly_fraction_{cluster}.png",
+                                       fraction=True, **kw)
+        create_graveyard_flags_cumulative(df_cluster, f"{PLOTS}/graveyard_bad_flags_cumulative_fraction_{cluster}.png",
+                                          fraction=True, **kw)
+        create_graveyard_flags_by_group(df_cluster, f"{PLOTS}/graveyard_bad_flags_by_site_{cluster}.png",
+                                        'MODULE.institution_code', group_name='Site', **kw)
     create_batch_duration_plot(quad_df, CLUSTERS, str(PLOTS), data_date=data_date)
     create_batch_duration_plot(quad_df, ['ALL'], str(PLOTS), data_date=data_date)
     modules_last_month(quad_df, CLUSTERS)

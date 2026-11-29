@@ -164,6 +164,31 @@
     #ctrl-yield-backlog:checked   ~ #yield-tabs label[for="ctrl-yield-backlog"]   { background: #3a6abf; color: white; }
     #ctrl-yield-backlog:checked   ~ #yield-overview  { display: none; }
     #ctrl-yield-backlog:checked   ~ #yield-backlog   { display: block; }
+    #ctrl-yield-flags:checked     ~ #yield-tabs label[for="ctrl-yield-flags"]     { background: #3a6abf; color: white; }
+    #ctrl-yield-flags:checked     ~ #yield-overview  { display: none; }
+    #ctrl-yield-flags:checked     ~ #yield-flags     { display: block; }
+
+    /* Bad flags: all-clusters plots, or the selected cluster's plots (by site) */
+    #ctrl-cluster-PIXEL_MODULE_JAPAN:checked        ~ #panel-yield #flags-all,
+    #ctrl-cluster-PIXEL_MODULE_CERN_JAPAN:checked   ~ #panel-yield #flags-all,
+    #ctrl-cluster-PIXEL_MODULE_FRANCE:checked       ~ #panel-yield #flags-all,
+    #ctrl-cluster-PIXEL_MODULE_GERMANY_BMBF:checked ~ #panel-yield #flags-all,
+    #ctrl-cluster-PIXEL_MODULE_GERMANY_MPI:checked  ~ #panel-yield #flags-all,
+    #ctrl-cluster-PIXEL_MODULE_UK:checked           ~ #panel-yield #flags-all,
+    #ctrl-cluster-PIXEL_MODULE_USA:checked          ~ #panel-yield #flags-all,
+    #ctrl-cluster-PIXEL_MODULE_ITALY:checked        ~ #panel-yield #flags-all,
+    #ctrl-cluster-PIXEL_MODULE_CERN:checked         ~ #panel-yield #flags-all
+    { display: none; }
+
+    #ctrl-cluster-PIXEL_MODULE_JAPAN:checked        ~ #panel-yield #flags-summary-PIXEL_MODULE_JAPAN { display: grid; }
+    #ctrl-cluster-PIXEL_MODULE_CERN_JAPAN:checked   ~ #panel-yield #flags-summary-PIXEL_MODULE_CERN_JAPAN { display: grid; }
+    #ctrl-cluster-PIXEL_MODULE_FRANCE:checked       ~ #panel-yield #flags-summary-PIXEL_MODULE_FRANCE { display: grid; }
+    #ctrl-cluster-PIXEL_MODULE_GERMANY_BMBF:checked ~ #panel-yield #flags-summary-PIXEL_MODULE_GERMANY_BMBF { display: grid; }
+    #ctrl-cluster-PIXEL_MODULE_GERMANY_MPI:checked  ~ #panel-yield #flags-summary-PIXEL_MODULE_GERMANY_MPI { display: grid; }
+    #ctrl-cluster-PIXEL_MODULE_UK:checked           ~ #panel-yield #flags-summary-PIXEL_MODULE_UK { display: grid; }
+    #ctrl-cluster-PIXEL_MODULE_USA:checked          ~ #panel-yield #flags-summary-PIXEL_MODULE_USA { display: grid; }
+    #ctrl-cluster-PIXEL_MODULE_ITALY:checked        ~ #panel-yield #flags-summary-PIXEL_MODULE_ITALY { display: grid; }
+    #ctrl-cluster-PIXEL_MODULE_CERN:checked         ~ #panel-yield #flags-summary-PIXEL_MODULE_CERN { display: grid; }
 
     /* Problem backlog: all-clusters plots, or the selected cluster's plots (by site) */
     #ctrl-cluster-PIXEL_MODULE_JAPAN:checked        ~ #panel-yield #backlog-all,
@@ -1003,11 +1028,13 @@
   <input type="radio" name="yieldtab" id="ctrl-yield-evolution" hidden>
   <input type="radio" name="yieldtab" id="ctrl-yield-breakdown" hidden>
   <input type="radio" name="yieldtab" id="ctrl-yield-backlog"   hidden>
+  <input type="radio" name="yieldtab" id="ctrl-yield-flags"     hidden>
   <div class="tab-bar" id="yield-tabs">
     <label class="tab" for="ctrl-yield-overview">Breakdown by Site</label>
     <label class="tab" for="ctrl-yield-evolution">Time Evolution</label>
     <label class="tab" for="ctrl-yield-breakdown">Failure Categories</label>
     <label class="tab" for="ctrl-yield-backlog">Problem Backlog</label>
+    <label class="tab" for="ctrl-yield-flags">Bad Flags</label>
   </div>
 
   <div id="yield-overview">
@@ -1290,6 +1317,81 @@
   </div>
 
   </div><!-- end yield-backlog -->
+
+  <!-- Bad flags: BAD flag categories of GRAVEYARD modules vs. time, and by cluster / assembly site -->
+  <div id="yield-flags" class="hidden">
+
+  <div id="flags-all" class="overview-grid">
+    <div class="panel"><img src="plots/graveyard_bad_flags_quarterly_fraction.png" alt="GRAVEYARD BAD flags by quarter assembled — all clusters"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_monthly_fraction.png" alt="GRAVEYARD BAD flags by month assembled — all clusters"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_cumulative_fraction.png" alt="Cumulative GRAVEYARD BAD flags — all clusters"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_by_cluster.png" alt="GRAVEYARD BAD flags by cluster — all clusters"></div>
+  </div>
+
+  <div id="flags-summary-PIXEL_MODULE_JAPAN" class="overview-grid hidden">
+    <div class="panel"><img src="plots/graveyard_bad_flags_quarterly_fraction_PIXEL_MODULE_JAPAN.png" alt="GRAVEYARD BAD flags by quarter assembled — Japan"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_monthly_fraction_PIXEL_MODULE_JAPAN.png" alt="GRAVEYARD BAD flags by month assembled — Japan"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_cumulative_fraction_PIXEL_MODULE_JAPAN.png" alt="Cumulative GRAVEYARD BAD flags — Japan"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_by_site_PIXEL_MODULE_JAPAN.png" alt="GRAVEYARD BAD flags by assembly site — Japan"></div>
+  </div>
+
+  <div id="flags-summary-PIXEL_MODULE_CERN_JAPAN" class="overview-grid hidden">
+    <div class="panel"><img src="plots/graveyard_bad_flags_quarterly_fraction_PIXEL_MODULE_CERN_JAPAN.png" alt="GRAVEYARD BAD flags by quarter assembled — Japan-CERN"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_monthly_fraction_PIXEL_MODULE_CERN_JAPAN.png" alt="GRAVEYARD BAD flags by month assembled — Japan-CERN"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_cumulative_fraction_PIXEL_MODULE_CERN_JAPAN.png" alt="Cumulative GRAVEYARD BAD flags — Japan-CERN"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_by_site_PIXEL_MODULE_CERN_JAPAN.png" alt="GRAVEYARD BAD flags by assembly site — Japan-CERN"></div>
+  </div>
+
+  <div id="flags-summary-PIXEL_MODULE_FRANCE" class="overview-grid hidden">
+    <div class="panel"><img src="plots/graveyard_bad_flags_quarterly_fraction_PIXEL_MODULE_FRANCE.png" alt="GRAVEYARD BAD flags by quarter assembled — France"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_monthly_fraction_PIXEL_MODULE_FRANCE.png" alt="GRAVEYARD BAD flags by month assembled — France"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_cumulative_fraction_PIXEL_MODULE_FRANCE.png" alt="Cumulative GRAVEYARD BAD flags — France"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_by_site_PIXEL_MODULE_FRANCE.png" alt="GRAVEYARD BAD flags by assembly site — France"></div>
+  </div>
+
+  <div id="flags-summary-PIXEL_MODULE_GERMANY_BMBF" class="overview-grid hidden">
+    <div class="panel"><img src="plots/graveyard_bad_flags_quarterly_fraction_PIXEL_MODULE_GERMANY_BMBF.png" alt="GRAVEYARD BAD flags by quarter assembled — Germany BMBF"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_monthly_fraction_PIXEL_MODULE_GERMANY_BMBF.png" alt="GRAVEYARD BAD flags by month assembled — Germany BMBF"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_cumulative_fraction_PIXEL_MODULE_GERMANY_BMBF.png" alt="Cumulative GRAVEYARD BAD flags — Germany BMBF"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_by_site_PIXEL_MODULE_GERMANY_BMBF.png" alt="GRAVEYARD BAD flags by assembly site — Germany BMBF"></div>
+  </div>
+
+  <div id="flags-summary-PIXEL_MODULE_GERMANY_MPI" class="overview-grid hidden">
+    <div class="panel"><img src="plots/graveyard_bad_flags_quarterly_fraction_PIXEL_MODULE_GERMANY_MPI.png" alt="GRAVEYARD BAD flags by quarter assembled — Germany MPI"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_monthly_fraction_PIXEL_MODULE_GERMANY_MPI.png" alt="GRAVEYARD BAD flags by month assembled — Germany MPI"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_cumulative_fraction_PIXEL_MODULE_GERMANY_MPI.png" alt="Cumulative GRAVEYARD BAD flags — Germany MPI"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_by_site_PIXEL_MODULE_GERMANY_MPI.png" alt="GRAVEYARD BAD flags by assembly site — Germany MPI"></div>
+  </div>
+
+  <div id="flags-summary-PIXEL_MODULE_UK" class="overview-grid hidden">
+    <div class="panel"><img src="plots/graveyard_bad_flags_quarterly_fraction_PIXEL_MODULE_UK.png" alt="GRAVEYARD BAD flags by quarter assembled — UK"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_monthly_fraction_PIXEL_MODULE_UK.png" alt="GRAVEYARD BAD flags by month assembled — UK"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_cumulative_fraction_PIXEL_MODULE_UK.png" alt="Cumulative GRAVEYARD BAD flags — UK"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_by_site_PIXEL_MODULE_UK.png" alt="GRAVEYARD BAD flags by assembly site — UK"></div>
+  </div>
+
+  <div id="flags-summary-PIXEL_MODULE_USA" class="overview-grid hidden">
+    <div class="panel"><img src="plots/graveyard_bad_flags_quarterly_fraction_PIXEL_MODULE_USA.png" alt="GRAVEYARD BAD flags by quarter assembled — USA"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_monthly_fraction_PIXEL_MODULE_USA.png" alt="GRAVEYARD BAD flags by month assembled — USA"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_cumulative_fraction_PIXEL_MODULE_USA.png" alt="Cumulative GRAVEYARD BAD flags — USA"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_by_site_PIXEL_MODULE_USA.png" alt="GRAVEYARD BAD flags by assembly site — USA"></div>
+  </div>
+
+  <div id="flags-summary-PIXEL_MODULE_ITALY" class="overview-grid hidden">
+    <div class="panel"><img src="plots/graveyard_bad_flags_quarterly_fraction_PIXEL_MODULE_ITALY.png" alt="GRAVEYARD BAD flags by quarter assembled — Italy"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_monthly_fraction_PIXEL_MODULE_ITALY.png" alt="GRAVEYARD BAD flags by month assembled — Italy"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_cumulative_fraction_PIXEL_MODULE_ITALY.png" alt="Cumulative GRAVEYARD BAD flags — Italy"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_by_site_PIXEL_MODULE_ITALY.png" alt="GRAVEYARD BAD flags by assembly site — Italy"></div>
+  </div>
+
+  <div id="flags-summary-PIXEL_MODULE_CERN" class="overview-grid hidden">
+    <div class="panel"><img src="plots/graveyard_bad_flags_quarterly_fraction_PIXEL_MODULE_CERN.png" alt="GRAVEYARD BAD flags by quarter assembled — CERN"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_monthly_fraction_PIXEL_MODULE_CERN.png" alt="GRAVEYARD BAD flags by month assembled — CERN"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_cumulative_fraction_PIXEL_MODULE_CERN.png" alt="Cumulative GRAVEYARD BAD flags — CERN"></div>
+    <div class="panel"><img src="plots/graveyard_bad_flags_by_site_PIXEL_MODULE_CERN.png" alt="GRAVEYARD BAD flags by assembly site — CERN"></div>
+  </div>
+
+  </div><!-- end yield-flags -->
 
 </div><!-- end panel-yield -->
 
