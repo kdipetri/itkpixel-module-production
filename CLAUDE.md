@@ -43,6 +43,7 @@ make publish      # web/publish.sh: rsync web/{index.html,plots,inventory} to EO
 ```
 
 `grade.py` uses the same settings as `module-grading/run.py`: failure analysis on, `examples/analysis_columns.json`.
+- By default `grade.py` grades a **column-pruned copy** of the export: only the columns of the test types / stages named in the criteria files, plus top-level fields, about 9.8k of 45k. It then attaches the output to the full export with pyarrow. This was verified identical to a full run on the Nov 29 export: 0 value differences in 7,992 rows × 44,881 columns. The only type differences are export-native types instead of pandas round-trip ones. It takes about 8 min instead of 12–70 min, with no swapping on 8 GB. `--full` grades the unpruned export.
 - `../module-grading` is on the local branch `karri/loadable-5pct-badpix-cc`: 5% bad pixels/chip, no CC in green, ≤2 CC/chip.
 - The v1.0.0 baseline is the grey "Loadable v1.0.0" line; it is optional (`grading.add_v100_loadable`).
 - Regrade both parquets whenever a new export arrives.
