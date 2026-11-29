@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "itkprod"
+version = "0.1.0"
+description = "ITk pixel module production monitoring (plots, inventory, website) and studies"
+requires-python = ">=3.10"
+dependencies = [
+    "pandas",
+    "numpy",
+    "matplotlib",
+    "seaborn",
+    "pyarrow",
+    "scipy",
+]
+
+[project.optional-dependencies]
+# download_parquets.py (CERN SSO via Chrome cookies) and preprocess_pcb.py (ITk PDB API)
+fetch = ["requests", "browser-cookie3", "itkdb"]
+
+[tool.setuptools.packages.find]
+where = ["src"]

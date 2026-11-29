@@ -4,43 +4,116 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-Scripts for tracking ITk Pixel Module production for the ATLAS detector (CERN). Two main deliverables:
-1. PNG plots + HTML website (`moduleProductionPlots.py` + `publish.sh`)
-2. HTML inventory table injected into `index.html` (`make_inventory.py`)
+Scripts for tracking ITk Pixel Module production for the ATLAS detector (CERN). One repository for:
+1. **Monitoring** (`monitoring/`, run by `make website`): PNG plots, inventory tables and the static website in `web/`, published with `make publish`.
+2. **Studies** (`studies/<topic>/`): detailed analyses run on demand; each writes to `output/<topic>/`.
 
-## Scripts
+The yield scripts came from the former `../grading_scripts/` directory (merged 2026-11-29; the old directory is kept as a backup until the user signs off).
 
-**`moduleProductionPlots.py`** — Generates all PNG plots into `plots/`:
+## Layout and conventions
+
+- `src/itkprod/` is the shared library, installed with `pip install -e .`. The Makefile also sets `PYTHONPATH=src`. Modules:
+  - `paths`: `ROOT`, `DATA`, `METADATA`, `CACHE`, `PLOTS` (= `web/plots`), `INVENTORY`, `INDEX_HTML`, `GRADED_PARQUET`, `MODULE_GRADING`, and `study_output(__file__)`.
+  - `io`: `load_json`, `parquet_to_df`.
+  - `clusters`: institution→cluster maps, triplet maps, `assign_clusters_from_locations`, `cern_japan_module_mask` / `apply_cern_japan_cluster`, `load_module_targets(level)`.
+  - `stages`: `PIPELINE_RANK`, stage timestamp helpers, `fmt_stage`.
+  - `components` (was `data.py`): `load_data`, `filter_components`, `split_quads_by_thickness`, triplet filters.
+  - `plotting`: `add_data_timestamp`, `shorten_batch_name`.
+  - `grading` (was `grading_scripts/common.py`): graded-parquet loading (`load_quads` / `load_modules`), yield tiers, failure classification, plot styling.
+- **Never hardcode relative paths.** Use `itkprod.paths`, so scripts run from any working directory.
+  - Monitoring scripts write to `PLOTS`.
+  - Studies set `OUTPUT = study_output(__file__)`.
+- Scripts in the same folder may import each other, e.g. `make_inventory` → `moduleProductionPlots` and capacity_planning → `analyze_stage_durations`. Code shared across folders belongs in `itkprod`.
+- Cluster targets: `metadata/module_targets.json` (from the production sheet, Nov 2026), via `load_module_targets("build")`. The old `cluster_targets.json` was dropped.
+- `old_layout_outputs/` (gitignored) holds generated files from before the reorganization and can be deleted.
+
+## Workflow (Makefile)
+
 ```bash
-python3 moduleProductionPlots.py
+make data         # monitoring/download_parquets.py -> data/*.parquet (CERN SSO cookies from Chrome)
+make grade        # monitoring/grade.py -> data/graded.parquet, using ../module-grading working tree (~20 min)
+make grade-v100   # monitoring/grade.py --ref v1.0.0 -> data/graded_v1.0.0.parquet (code + config from that tag)
+make pcb-data     # monitoring/preprocess_pcb.py -> cache/pcb_data.json (ITk PDB via itkdb)
+make plots        # moduleProductionPlots, plot_triplet_cumulative, plot_flex_status, analysis_pcb -> web/plots/
+make inventory    # make_inventory -> web/index.html tables + web/inventory/*.csv
+make yield        # analyze_quad_yield, plot_completed_module_breakdowns, plot_yield_evolution, plot_bad_flags -> web/plots/
+make website      # plots + inventory + yield (~3 min)
+make publish      # web/publish.sh: rsync web/{index.html,plots,inventory} to EOS
 ```
 
-**`make_inventory.py`** — Generates component inventory tables (Unasm. Flex / Unasm. BM / per-stage module counts) and per-cluster location summary tables, injects into `index.html`. Also writes CSVs to `inventory/`:
-```bash
-python3 make_inventory.py
-```
+`grade.py` uses the same settings as `module-grading/run.py`: failure analysis on, `examples/analysis_columns.json`.
+- `../module-grading` is on the local branch `karri/loadable-5pct-badpix-cc`: 5% bad pixels/chip, no CC in green, ≤2 CC/chip.
+- The v1.0.0 baseline is the grey "Loadable v1.0.0" line; it is optional (`grading.add_v100_loadable`).
+- Regrade both parquets whenever a new export arrives.
 
-**`optimize_bm_distribution.py`** — Recommends how to split upcoming quad BM batches (default Advafab 24 + 25) between clusters. Downloads the production-plan sheet's *BM (quads) by batches* and *Cluster Capacity* tabs (cached in `metadata/sheet_cache/`, `--offline` to reuse). Combines them with parquet BM stock, pending arrivals, measured shipping lags (sheet date → BM arrival at the cluster), and assembly rates. A leximin MILP equalises how far each cluster falls behind its required pace (BMs still to build by Jul 2027). USA thin + thick share one line. Writes `plots/bm_distribution/` and `output/bm_distribution_summary.csv`:
+## Monitoring scripts (`monitoring/`)
+
+**`moduleProductionPlots.py`**: all production PNGs into `web/plots/` (quads per cluster, thin/thick, triplets in `web/plots/triplets/`).
+
+**`make_inventory.py`**: component inventory tables (Unasm. Flex / Unasm. BM / per-stage module counts), per-cluster location, batch and recent-activity tables. Injects them into `web/index.html` and writes CSVs to `web/inventory/`.
+
+**`plot_flex_status.py`**: `web/plots/flex_status_L2.png`, "OS Flexes (Technomec-Norbit + NCAB-GO)". Plots cumulative counts vs. time: populated / QC-ed total / QC-ed good (`PCB_READY_FOR_MODULE`) / received at module site / assembled (parent `MODULE.cts`).
+- Reference lines at 11,900 bare flexes ordered and 9,441 to assemble.
+- No bare line: the N12b/N13/N13b bare PCBs (1,648) are not registered in the DB yet.
+- Only BOM 22 / design 4 quad PCBs from NCAB or Tecnomec production batches (plus GO0); HR batches are left out.
+- QC-ed total adds QC failures: the first UNHAPPY or PCB/GRAVEYARD after PCB_QC with no READY before it. Bare-reception rejects are not counted.
+- Populated date = the date in the batch name, because `PCB_POPULATION` sign-offs are bulk-entered at QC reception. `Dummybatch_N4+N5_Chile` uses N5's date.
+- A flex that reached a later step counts as having passed the earlier ones by then.
+
+**`preprocess_pcb.py` / `analysis_pcb.py`**: Flexes page. The preprocess step fetches from the PDB into `cache/pcb_data.json`; the analysis step makes the plots in `web/plots/pcb/`.
+
+**Yield plots (graded parquet)**: `analyze_quad_yield.py` (`quad_cluster_yield`, `site_yield_*`, `failure_categories_*`), `plot_completed_module_breakdowns.py` (`cluster_completion*`, `site_ug_count_*`, `quad_cluster_ug_fraction`), `plot_yield_evolution.py` (`quad_yield_by_{batch,month,quarter}_*`, `quad_yield_cumulative_*`), `plot_bad_flags.py` (`bad_flags_*`). Which yield plots the website should show is still to be decided with the user.
+
+**`publish.sh`** (in `web/`): syncs `web/index.html`, `web/plots/`, `web/inventory/` to `kdipetri@lxplus.cern.ch:/eos/user/k/kdipetri/www/moduleProduction`. Needs a Kerberos ticket (`kinit kdipetri@CERN.CH`).
+
+## Studies (`studies/`)
+
+| Folder | Scripts |
+|---|---|
+| `yield/` | `plot_problem_backlog`, `plot_time_to_completion`, `plot_retests`, `plot_quad_cluster_progress`, `plot_graveyard_monthly_heatmap`, `plot_masking_flag_timeline`, `crosscheck_yield_projections`, `compare_loadable_versions` |
+| `stage_comparison/` | `compare_fw_fc`, `fw_pass_fc_fail_table`, `compare_warm_cold_stages` (reads criteria from `../module-grading`), `plot_disconnected_pixels_iw_vs_fw` |
+| `triplets/` | triplet yield-by-batch, yield killers, bad-pixel composition, core-column, DC-vs-disconnected |
+| `crosschecks/` | `crosscheck_missing_tests`, `crosscheck_quad_stages` |
+| `production/` | `count_shipped_to_loading`, `list_not_used_bms`, `plot_final_cold_cumulative`, `plot_izm_v2_iv_reception` |
+| `capacity_planning/` | `analyze_{stage,etest}_durations`, `analyze_stage_rates`, `analyze_process_capacity`, `analyze_flex_qc`, `simulate_production` + `make_sim_report`, `optimize_bm_distribution`, `optimize_flex_distribution` |
+
+Yield-analysis rules (all in `grading.load_modules`, inherited by every `load_quads` user):
+- Denominator = modules at FC stages or UNHAPPY/GRAVEYARD, plus **stuck** modules counted as failed. Stuck = not completed, first INIT > 165 d ago, last stage change > 90 d ago.
+- `MODULE/NOTCONSIDEREDINYIELDS` is dropped.
+- Loaded stages (`OB_LOADED_MODULE_CELL/*`, `LLS/*`) are normalized to `MODULE/LOADED` (completed).
+- Tiers: green ⊂ loadable ⊂ loadable with no non-electrical requirements.
+- Scripts that read the parquet directly (`plot_quad_cluster_progress`, `crosscheck_*`, `compare_warm_cold_stages`) do not get the stuck flag.
+
+**`optimize_bm_distribution.py`**: recommends how to split upcoming quad BM batches (default Advafab 24 + 25) between clusters.
+- Inputs:
+  - The production-plan sheet's *BM (quads) by batches* and *Cluster Capacity* tabs, cached in `metadata/sheet_cache/` (`--offline` reuses the cache).
+  - Parquet BM stock and pending arrivals.
+  - Measured shipping lags (sheet date → BM arrival at the cluster).
+  - Assembly rates.
+- A leximin MILP equalises how far each cluster falls behind its required pace (BMs still to build by Jul 2027).
+- USA thin + thick share one line.
+- Writes `output/capacity_planning/bm_distribution/` and `output/capacity_planning/bm_distribution_summary.csv`.
 ```bash
-python3 optimize_bm_distribution.py [--batches Advafab:24 Advafab:25] [--rate demonstrated|claimed] [--horizon 2027-01-31] [--pack 9]
+python3 studies/capacity_planning/optimize_bm_distribution.py [--batches Advafab:24 Advafab:25] [--rate demonstrated|claimed] [--horizon 2027-01-31] [--pack 9]
 # optimize the Nov batches together with the Dec batches (held at CERN until --held-until)
-python3 optimize_bm_distribution.py --batches Advafab:24 Advafab:25 Advafab:26 Advafab:27 HPK:19 HPK:20 IZM:31 --horizon 2027-03-31
+python3 studies/capacity_planning/optimize_bm_distribution.py --batches Advafab:24 Advafab:25 Advafab:26 Advafab:27 HPK:19 HPK:20 IZM:31 --horizon 2027-03-31
 ```
-Sheet rows whose notes say "after the holidays" ship on `--held-until` (default 2027-01-12). `--shutdown` (default 2026-12-21:2027-01-03) stops all assembly over Christmas/New Year. Gel packs of 9 apply to Advafab only. IZM batches go to Germany BMBF or MPP only (`VENDOR_CLUSTERS`). `--future vendor:name:size:ship-date` adds batches not yet in the sheet.
+Options and constraints:
+- Sheet rows whose notes say "after the holidays" ship on `--held-until` (default 2027-01-12).
+- `--shutdown` (default 2026-12-21:2027-01-03) stops all assembly over Christmas/New Year.
+- Gel packs of 9 apply to Advafab only.
+- IZM batches go to Germany BMBF or MPP only (`VENDOR_CLUSTERS`).
+- `--future vendor:name:size:ship-date` adds batches not yet in the sheet.
 
-**`optimize_flex_distribution.py`** — Flex analogue of the BM optimizer. Splits the TBC rows of the production sheet's *OS Flex by batches* tab across the flex QC sites (Chile, Lecce, Siegen, Oklahoma, UK). It models each QC site's queue, throughput (`--qc-rate claimed` from *Flex Distribution*, or demonstrated) and yield. Good flexes are routed to the site's clusters (`QC_ROUTES`) after the measured shipping lag, and assembled at the same pace as the BM optimizer. Targets come from the flex planning sheet (`FLEX_SHEET_ID`). It prints a cross-check of that sheet against the DB, plus flexes currently at each QC site. HR flexes ship in packets of 50. The new 1000/month flex order is not modelled:
+**`optimize_flex_distribution.py`**: flex analogue of the BM optimizer. Splits the TBC rows of the *OS Flex by batches* tab across the flex QC sites (Chile, Lecce, Siegen, Oklahoma, UK).
+- Models each QC site's queue, throughput (`--qc-rate claimed` from *Flex Distribution*, or demonstrated) and yield.
+- Good flexes are routed to the site's clusters (`QC_ROUTES`) after the measured shipping lag, then assembled at the same pace as in the BM optimizer.
+- Targets come from the flex planning sheet (`FLEX_SHEET_ID`).
+- Prints a cross-check of that sheet against the DB, plus the flexes currently at each QC site.
+- HR flexes ship in packets of 50. The new 1000/month flex order is not modelled.
 ```bash
-python3 optimize_flex_distribution.py [--batches N12b N13b HR3] [--qc-rate claimed|demonstrated] [--horizon 2027-05-31]
+python3 studies/capacity_planning/optimize_flex_distribution.py [--batches N12b N13b HR3] [--qc-rate claimed|demonstrated] [--horizon 2027-05-31]
 ```
-
-**`plot_flex_status.py`** — `plots/flex_status_L2.png`, "OS Flexes (Technomec-Norbit + NCAB-GO)": cumulative populated / QC-ed total / QC-ed good (`PCB_READY_FOR_MODULE`) / received at module site / assembled (parent `MODULE.cts`) vs. time, with lines at 11,900 bare flexes ordered and 9,441 to assemble. No bare line: the N12b/N13/N13b bare PCBs (1,648) are not registered in the DB yet. Only BOM 22 / design 4 quad PCBs from NCAB or Tecnomec production batches (plus GO0); HR batches are left out. QC-ed total adds QC failures: the first UNHAPPY or PCB/GRAVEYARD after PCB_QC with no READY before it (bare-reception rejects are not counted). Populated date = date in the batch name, because `PCB_POPULATION` sign-offs are bulk-entered at QC reception. `Dummybatch_N4+N5_Chile` uses N5's date. A flex that reached a later step counts as having passed the earlier ones by then:
-```bash
-python3 plot_flex_status.py
-```
-
-**`publish.sh`** — Syncs `index.html`, `plots/`, and `inventory/` to `kdipetri@lxplus.cern.ch:/eos/user/k/kdipetri/www/moduleProduction`. Requires valid Kerberos ticket (`kinit kdipetri@CERN.CH`).
-
-**`modules.py`** — Streamlit dashboard (separate pipeline). Requires `dashboard.apps.utils.*` from `module-qc-statistical-tools` repo on `PYTHONPATH`.
 
 ## Data Files
 
@@ -48,21 +121,25 @@ Parquets under `data/`:
 - `data/df_pixel_modules.parquet` — assembled module data
 - `data/df_pixel_baremodules.parquet` — bare module data (includes `BARE_MODULE.batch_number`)
 - `data/df_pixel_flex.parquet` — flex PCB data
+- `data/df_pixel_modules_expanded_with_qc.parquet` — module + QC test data, input to grading
+- `data/graded.parquet`, `data/graded_v1.0.0.parquet` — module-grading output (`make grade`, `make grade-v100`); yield plots stamp the file mtime as the data date
 
 Config under `metadata/`:
 - `cluster_maps_MODULE.json` — maps institution codes → cluster codes (e.g. `KEK` → `PIXEL_MODULE_JAPAN`)
 - `cern_japan_config.json` — defines the `PIXEL_MODULE_CERN_JAPAN` virtual cluster
 - `excluded_bms.json` — individual BM serial numbers excluded from unassembled BM count (stragglers, pre-production test registrations, broken units)
 - `excluded_bm_batches.json` — full BM batches excluded from all counts (pre-production batches)
+- `module_targets.json` — per-cluster install / deliver / build targets (production sheet)
+- `bm_delivery_plan*.csv`, `cern_japan_batches.json`, `cluster_maps_TRIPLET.json` — capacity-planning and triplet config
 
 Parquet files carry a `timestamp` in schema metadata used as the "last update" date.
 
-## Key data flow in `moduleProductionPlots.py`
+## Key data flow in `monitoring/moduleProductionPlots.py`
 
-1. `load_data()` — reads the three parquets with column pruning (`MODULE_COLS`, `BM_COLS`, `FLEX_COLS`)
+1. `itkprod.components.load_data()` — reads the three parquets with column pruning (`MODULE_COLS`, `BM_COLS`, `FLEX_COLS`)
 2. `filter_components()` — filters to production modules (SN regex, BOM version, not pre-production); assigns `cluster_code` to modules via `MODULE.institution_code`, and to bare modules / flexes via `assign_clusters_from_locations()` (walks location history for BAREMODULERECEPTION/MODULE/INIT/MODULE/ASSEMBLY events)
 3. `apply_cern_japan_cluster()` — reclassifies Japan modules shipped to CERN before `MODULE/COMPLETE` into the `PIXEL_MODULE_CERN_JAPAN` virtual cluster
-4. Per-cluster loop generates all plots into `plots/`
+4. Per-cluster loop generates all plots into `web/plots/`
 
 ## Key data flow in `make_inventory.py`
 
@@ -105,6 +182,8 @@ Produces a per-cluster tally of: Unasm. Flex | Unasm. BM | ASSEMBLY | INITIAL_WA
 
 ## CERN-JAPAN cluster (`metadata/cern_japan_config.json`)
 
+Implemented once in `itkprod.clusters.cern_japan_module_mask` (used by both the production plots and `itkprod.grading`).
+
 A virtual cluster for Japan-assembled modules shipped to CERN before completing QC. Classification is per-module using `MODULE.locations`:
 - **Include**: Japan module with any location entry at a CERN institution where `stage != MODULE/COMPLETE` (and not in `completion_stages`)
 - **Exclude**: modules shipped to CERN only after reaching `MODULE/COMPLETE` or `MODULE/FINAL_COLD`
@@ -113,7 +192,7 @@ Config keys: `cluster_code`, `source_cluster`, `cern_cluster`, `completion_stage
 
 **Data anomaly**: a handful of CERN-Japan modules show `MODULE/ASSEMBLY` as their last stage despite having a complete pipeline history through `MODULE/COMPLETE`. This is a DB entry issue (reassembly or spurious stage appended after COMPLETE); they appear in the ASSEMBLY column of the inventory.
 
-## plot_throughput.py — Cumulative and Monthly plots
+## monitoring/plot_throughput.py — Cumulative and Monthly plots
 
 ### Assembly timestamp
 Both `create_monthly_production` and `_plot_cumulative_pipeline` use **`MODULE.cts`** (module creation timestamp) as the assembly date. This counts a module as assembled as soon as the assembly process starts, rather than waiting for the `MODULE/ASSEMBLY` sign-off (which Japan batches started skipping from April 2026).
@@ -128,7 +207,7 @@ Flexes entering `_plot_cumulative_pipeline` are filtered from `filter_components
 
 ## Plots generated
 
-All plots go to `plots/`. Per-cluster plots use suffix `_PIXEL_MODULE_<CLUSTER>.png`.
+All plots go to `web/plots/`. Per-cluster plots use suffix `_PIXEL_MODULE_<CLUSTER>.png`.
 
 | File pattern | Function | Notes |
 |---|---|---|
@@ -144,7 +223,7 @@ All plots go to `plots/`. Per-cluster plots use suffix `_PIXEL_MODULE_<CLUSTER>.
 
 Global style: `savefig.dpi=300`, `savefig.bbox=tight`, seaborn-v0_8-whitegrid.
 
-## Website (`index.html`)
+## Website (`web/index.html`)
 
 Static HTML/CSS/JS. Cluster picker at the top controls all panels. Main tabs: *Number of Modules*, *Inventory*, *Time to Completion*.
 
@@ -169,4 +248,5 @@ Inventory tables are injected between comment markers by `make_inventory.py`:
 ## Active TODOs
 
 1. **Verify remaining cluster flex counts** — request reference exports from user for Germany/Italy/USA/CERN
-2. **Prune tmp files** (`tmp_france_unhappy_graveyard.txt`, `tmp_japan_parylene_ts.csv`) — investigation artifacts, can be deleted
+2. **Decide which yield plots go on the website** (discuss with user)
+3. **Delete `../grading_scripts/`** once the user is happy with the merge

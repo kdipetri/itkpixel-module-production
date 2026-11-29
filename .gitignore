@@ -1,6 +1,9 @@
-# generated plots and inventory tables
-plots/
-inventory/
+# generated website content (web/index.html is tracked)
+web/plots/
+web/inventory/
+
+# outputs from the pre-reorganization layout (safe to delete)
+old_layout_outputs/
 
 # local data files (large parquets, not for version control)
 data/
@@ -16,6 +19,7 @@ venv/
 
 # reports / scratch
 japan_missing_assembly.txt
+.ruff_cache/
 
 # Claude Code local settings
 .claude/

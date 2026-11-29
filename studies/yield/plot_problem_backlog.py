@@ -1,0 +1,396 @@
+"""Backlog of problem quad modules: Unhappy (after completing the flow, or pulled
+early) and Stuck.
+
+Categories (from each module's stage history; a stage timestamp is a sign-off):
+  Unhappy - completed flow : currently Unhappy, with a FINAL_COLD sign-off before
+                             entering Unhappy
+  Unhappy - pulled early   : currently Unhappy, no FINAL_COLD sign-off before it
+  Stuck                    : not completed (not FC-or-later / Unhappy / Graveyard),
+                             assembled > STUCK_MIN_AGE_DAYS ago and no stage change
+                             for > STUCK_MIN_IDLE_DAYS (same rule as itkprod.grading.add_stuck_flag)
+
+  1. output/yield/problem_backlog_over_time.png   — stacked area of the three categories
+     over time since BACKLOG_SINCE (state reconstructed weekly from the history),
+     with cumulative assembled quads for scale.
+  2. output/yield/problem_backlog_by_cluster.png  — current backlog per cluster, with % of
+     the cluster's assembled quads and median days waiting.
+  1b. output/yield/problem_backlog_monthly.png   — same, as stacked bars at each month end.
+  3. output/yield/problem_backlog_stages.png      — heatmaps (stage x cluster): where stuck
+     modules sit now, and the last sign-off before currently-Unhappy-early modules
+     were pulled.
+  3b. output/yield/problem_backlog_stages_1d.png — stacked bars per stage (pipeline order):
+     stuck at that stage + Unhappy by last sign-off before Unhappy.
+"""
+
+from __future__ import annotations
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import seaborn as sns
+
+from itkprod.grading import (
+    FC_STAGES,
+    FC_UG_COLORS,
+    LEGEND_FONTSIZE,
+    LOADED_STAGE_PREFIXES,
+    SHORT,
+    STUCK_MIN_AGE_DAYS,
+    STUCK_MIN_IDLE_DAYS,
+    data_date_str,
+    load_quads,
+)
+from itkprod.paths import study_output
+
+OUTPUT = study_output(__file__)  # output/yield/<this folder>/
+
+BACKLOG_SINCE = pd.Timestamp("2025-01-01", tz="UTC")
+CLUSTER_MERGE = {"PIXEL_MODULE_CERN_JAPAN": "PIXEL_MODULE_JAPAN"}
+CATS = [  # (key, label, colour) — stacking order bottom -> top
+    ("uh_complete", "Unhappy - completed flow", FC_UG_COLORS["unhappy_complete"]),
+    ("uh_early",    "Unhappy - pulled early",   FC_UG_COLORS["unhappy_incomplete"]),
+    ("stuck",       "Stuck",                    FC_UG_COLORS["stuck"]),
+]
+STAGE_ORDER = [
+    "MODULE/INIT", "MODULE/ASSEMBLY", "MODULE/WIREBONDING", "MODULE/INITIAL_WARM",
+    "MODULE/INITIAL_COLD", "MODULE/PARYLENE_MASKING", "MODULE/PARYLENE_COATING",
+    "MODULE/PARYLENE_UNMASKING", "MODULE/WIREBOND_PROTECTION", "MODULE/POST_PARYLENE_WARM",
+    "MODULE/POST_PARYLENE_COLD", "MODULE/POST_PARYLENE", "MODULE/THERMAL_CYCLES", "MODULE/LONG_TERM_STABILITY_TEST",
+    "MODULE/FINAL_WARM", "MODULE/QC_CROSSCHECK",
+]
+
+
+def _norm(code: str) -> str:
+    """Map post-loading codes onto module codes (as itkprod.grading.normalize_stage_codes)."""
+    if code.startswith(LOADED_STAGE_PREFIXES):
+        suffix = code.rsplit("/", 1)[-1]
+        return f"MODULE/{suffix}" if suffix in ("UNHAPPY", "GRAVEYARD") else "MODULE/LOADED"
+    return code
+
+
+def _history(stages) -> list[tuple[str, pd.Timestamp]]:
+    try:
+        return [(_norm(e["code"]), pd.to_datetime(e["dateTime"], utc=True)) for e in stages]
+    except TypeError:
+        return []
+
+
+def _label(c: str) -> str:
+    return SHORT.get(c, c).replace("_", " ")
+
+
+def build(quads: pd.DataFrame) -> tuple[pd.DataFrame, list, pd.Timestamp]:
+    hist = quads["MODULE.stages"].apply(_history)
+    ref = max((h[-1][1] for h in hist if h), default=pd.NaT)
+    info = pd.DataFrame(index=quads.index)
+    info["cluster"] = quads["MODULE.cluster_code"].replace(CLUSTER_MERGE)
+    info["init"] = [next((t for c, t in h if c == "MODULE/INIT"), pd.NaT) for h in hist]
+    return info, list(hist.items()), ref
+
+
+def state_at(h: list[tuple[str, pd.Timestamp]], init: pd.Timestamp, t: pd.Timestamp) -> str | None:
+    """Backlog category of a module at time t (None if not a problem module)."""
+    if pd.isna(init) or init > t:
+        return None
+    prev = [(c, ts) for c, ts in h if ts <= t]
+    if not prev:
+        return None
+    code, ts = prev[-1]
+    if code == "MODULE/UNHAPPY":
+        had_fc = any(c == "MODULE/FINAL_COLD" for c, _ in prev[:-1])
+        return "uh_complete" if had_fc else "uh_early"
+    done = code in FC_STAGES or code in ("MODULE/GRAVEYARD", "MODULE/NOTCONSIDEREDINYIELDS")
+    if (not done and (t - init).days > STUCK_MIN_AGE_DAYS
+            and (t - ts).days > STUCK_MIN_IDLE_DAYS):
+        return "stuck"
+    return None
+
+
+def plot_over_time(info: pd.DataFrame, hist: list, ref: pd.Timestamp) -> None:
+    dates = pd.date_range(BACKLOG_SINCE, ref, freq="7D", tz="UTC")
+    counts = {k: np.zeros(len(dates)) for k, *_ in CATS}
+    for idx, h in hist:
+        init = info.at[idx, "init"]
+        for i, t in enumerate(dates):
+            s = state_at(h, init, t)
+            if s:
+                counts[s][i] += 1
+    assembled = np.array([(info["init"] <= t).sum() for t in dates])
+
+    sns.set_theme(style="whitegrid", context="talk")
+    fig, ax = plt.subplots(figsize=(16, 8), constrained_layout=True)
+    ax.set_title("All Clusters - Quads: open problem modules over time", fontsize=24, pad=12)
+    x = dates.tz_localize(None)
+    ax.stackplot(x, *[counts[k] for k, *_ in CATS], labels=[l for _, l, _ in CATS],
+                 colors=[c for *_, c in CATS], alpha=0.85)
+    total = sum(counts.values())
+    ax.plot(x, total, color="#333333", linewidth=1.5)
+    ax.text(x[-1], total[-1], f"  {int(total[-1])}", va="center", fontsize=14, color="#333333")
+    ax.set_ylabel("Modules")
+    ax.set_xlim(x[0], x[-1])
+    ax.set_ylim(0, total.max() * 1.15)
+    ax2 = ax.twinx()
+    ax2.plot(x, assembled, color="#9e9e9e", linestyle="--", linewidth=2, label="Quads assembled (cumulative)")
+    ax2.set_ylabel("Quads assembled", color="#757575")
+    ax2.tick_params(axis="y", labelcolor="#757575")
+    ax2.set_ylim(0, assembled.max() * 1.1)
+    ax2.grid(False)
+    ax.text(0.01, 0.97, f"Data: {data_date_str()}", transform=ax.transAxes, ha="left", va="top",
+            fontsize=11, color="gray")
+    h1, l1 = ax.get_legend_handles_labels()
+    h2, l2 = ax2.get_legend_handles_labels()
+    fig.legend(h1[::-1] + h2, l1[::-1] + l2, loc="outside right center",
+               fontsize=LEGEND_FONTSIZE - 2, framealpha=0.9)
+    fig.text(0.01, -0.02,
+             "State reconstructed weekly from stage sign-offs. Unhappy - completed flow: had a Final Cold sign-off before "
+             "Unhappy; pulled early: no Final Cold sign-off.\nStuck: not completed, assembled > "
+             f"{STUCK_MIN_AGE_DAYS} d earlier and no stage change for > {STUCK_MIN_IDLE_DAYS} d (as of each date). "
+             "Modules leave the backlog when moved to Graveyard, reworked or completed.",
+             ha="left", va="top", fontsize=11, color="#444444", linespacing=1.4)
+    out = f"{OUTPUT}/problem_backlog_over_time.png"
+    fig.savefig(out, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    print(f"Saved: {out}  (latest: " + ", ".join(f"{l} {int(counts[k][-1])}" for k, l, _ in CATS) + ")")
+
+
+def current_backlog(info: pd.DataFrame, hist: list, ref: pd.Timestamp) -> pd.DataFrame:
+    rows = []
+    for idx, h in hist:
+        s = state_at(h, info.at[idx, "init"], ref)
+        if not s:
+            continue
+        last_code, last_t = h[-1]
+        if s == "stuck":
+            stage, waiting = last_code, (ref - last_t).days
+        else:  # Unhappy: waiting since the Unhappy sign-off; stage = sign-off before it
+            stage = h[-2][0] if len(h) > 1 else None
+            waiting = (ref - last_t).days
+        rows.append({"idx": idx, "cat": s, "stage": stage, "waiting": waiting,
+                     "cluster": info.at[idx, "cluster"]})
+    return pd.DataFrame(rows).set_index("idx")
+
+
+def plot_by_cluster(info: pd.DataFrame, cur: pd.DataFrame) -> None:
+    n_assembled = info.dropna(subset=["init"]).groupby("cluster").size()
+    tab = cur.groupby(["cluster", "cat"]).size().unstack(fill_value=0).reindex(columns=[k for k, *_ in CATS], fill_value=0)
+    tab = tab.loc[tab.sum(axis=1).sort_values().index]
+    tab.loc["ALL"] = tab.sum()
+    wait = cur.groupby("cluster").waiting.median()
+    wait.loc["ALL"] = cur.waiting.median()
+    n_assembled.loc["ALL"] = n_assembled.sum()
+
+    sns.set_theme(style="whitegrid", context="talk")
+    fig, ax = plt.subplots(figsize=(15, 8), constrained_layout=True)
+    ax.set_title("All Clusters - Quads: current problem backlog", fontsize=24, pad=12)
+    y = np.arange(len(tab))
+    left = np.zeros(len(tab))
+    for k, lbl, col in CATS:
+        ax.barh(y, tab[k], left=left, color=col, alpha=0.9, height=0.6, label=lbl, edgecolor="white")
+        for yi, l, v in zip(y, left, tab[k]):
+            if v >= 0.06 * tab.sum(axis=1).max():
+                ax.text(l + v / 2, yi, f"{int(v)}", ha="center", va="center", fontsize=13, color="#222222")
+        left = left + tab[k].to_numpy()
+    for yi, c, tot in zip(y, tab.index, left):
+        ax.text(tot + left.max() * 0.01, yi,
+                f"{int(tot)}  ({100 * tot / n_assembled[c]:.0f}% of assembled) · median waiting {wait[c]:.0f} d",
+                va="center", fontsize=13, color="#333333")
+    ax.set_yticks(y)
+    ax.set_yticklabels(["All clusters" if c == "ALL" else _label(c) for c in tab.index], fontsize=17)
+    ax.axhline(len(tab) - 1.5, color="#888888", linestyle=":", linewidth=1.5)
+    ax.set_xlim(0, left.max() * 1.75)
+    ax.set_xlabel("Modules")
+    ax.yaxis.grid(False)
+    ax.text(0.99, 0.02, f"Data: {data_date_str()}", transform=ax.transAxes, ha="right", va="bottom",
+            fontsize=11, color="gray")
+    ax.legend(loc="lower right", bbox_to_anchor=(1, 0.06), fontsize=LEGEND_FONTSIZE - 2, framealpha=0.9)
+    fig.text(0.01, -0.02,
+             "Waiting = days since the Unhappy sign-off (Unhappy) or since the last stage change (Stuck). "
+             "% of all quads assembled in the cluster. CERN_JAPAN shown under Japan.",
+             ha="left", va="top", fontsize=11, color="#444444")
+    out = f"{OUTPUT}/problem_backlog_by_cluster.png"
+    fig.savefig(out, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    print(f"Saved: {out}")
+    print(tab.assign(waiting_median=wait.round(0)).rename(index=lambda c: "All" if c == "ALL" else _label(c)).to_string())
+
+
+def plot_stages(cur: pd.DataFrame) -> None:
+    clusters = cur.cluster.value_counts().index.tolist()
+    panels = [("stuck", "Stuck: current stage"), ("uh_early", "Pulled to Unhappy early: last sign-off before")]
+    mats = []
+    for cat, _ in panels:
+        sub = cur[cur.cat == cat]
+        m = pd.crosstab(sub.stage, sub.cluster).reindex(columns=clusters, fill_value=0)
+        mats.append((sub, m))
+    stages = [s for s in STAGE_ORDER if any(s in m.index for _, m in mats)]
+    stages += sorted({s for _, m in mats for s in m.index} - set(stages))
+
+    sns.set_theme(style="white", context="talk")
+    fig, axes = plt.subplots(1, 2, figsize=(22, 0.62 * len(stages) + 3.5), constrained_layout=True, sharey=True)
+    fig.suptitle("All Clusters - Quads: where problem modules leave the flow", fontsize=24)
+    for ax, (cat, title), (sub, m) in zip(axes, panels, mats):
+        m = m.reindex(index=stages, fill_value=0)
+        m["All"] = m.sum(axis=1)
+        med = sub.groupby("stage").waiting.median().reindex(stages)
+        data = m.to_numpy(dtype=float)
+        vmax = max(m.drop(columns="All").to_numpy().max(), 1)
+        im = ax.imshow(np.where(data > 0, data, np.nan), aspect="auto", cmap="YlOrRd", vmin=0, vmax=vmax)
+        for i in range(data.shape[0]):
+            for j in range(data.shape[1]):
+                if data[i, j]:
+                    ax.text(j, i, int(data[i, j]), ha="center", va="center", fontsize=13,
+                            color="white" if data[i, j] > 0.6 * vmax else "black",
+                            fontweight="bold" if j == data.shape[1] - 1 else None)
+        ax.axvline(data.shape[1] - 1.5, color="#555555", linewidth=1.2)
+        ax.set_xticks(range(data.shape[1]))
+        ax.set_xticklabels([_label(c) for c in m.columns[:-1]] + ["All"], rotation=45, ha="right", fontsize=14)
+        ax.set_yticks(range(len(stages)))
+        ax.set_yticklabels([s.replace("MODULE/", "") for s in stages], fontsize=14)
+        for i, v in enumerate(med):
+            if pd.notna(v):
+                ax.text(data.shape[1] - 0.45, i, f" {v:.0f} d", va="center", ha="left", fontsize=12, color="#555555")
+        ax.set_title(f"{title}  (n={len(sub)})", fontsize=17)
+        ax.set_xlim(-0.5, data.shape[1] + 0.4)
+    axes[0].set_ylabel("Stage (pipeline order)")
+    fig.text(0.01, -0.02,
+             "Counts of modules in the current backlog. Grey numbers right of 'All': median days waiting "
+             "(since last stage change for Stuck, since the Unhappy sign-off for Unhappy).",
+             ha="left", va="top", fontsize=12, color="#444444")
+    out = f"{OUTPUT}/problem_backlog_stages.png"
+    fig.savefig(out, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    print(f"Saved: {out}")
+
+
+def plot_monthly(info: pd.DataFrame, hist: list, ref: pd.Timestamp) -> None:
+    """Monthly version of plot_over_time: backlog at the end of each month as stacked bars."""
+    ends = pd.date_range(BACKLOG_SINCE, ref, freq="ME", tz="UTC")
+    if len(ends) == 0 or ends[-1] < ref:
+        ends = ends.append(pd.DatetimeIndex([ref]))
+    counts = {k: np.zeros(len(ends)) for k, *_ in CATS}
+    for idx, h in hist:
+        init = info.at[idx, "init"]
+        for i, t in enumerate(ends):
+            st = state_at(h, init, t)
+            if st:
+                counts[st][i] += 1
+    assembled = np.array([(info["init"] <= t).sum() for t in ends])
+    labels = [f"{t:%b}\n{t:%Y}" if (i == 0 or t.month == 1) else f"{t:%b}" for i, t in enumerate(ends)]
+    labels[-1] = "now"
+
+    sns.set_theme(style="whitegrid", context="talk")
+    fig, ax = plt.subplots(figsize=(14, 8), constrained_layout=True)
+    ax.set_title("All Clusters - Quads: open problem modules at month end", fontsize=24, pad=12)
+    x = np.arange(len(ends))
+    bottom = np.zeros(len(ends))
+    for k, lbl, col in CATS:
+        ax.bar(x, counts[k], bottom=bottom, color=col, alpha=0.9, width=0.75, label=lbl, edgecolor="white")
+        bottom = bottom + counts[k]
+    for xi, tot in zip(x, bottom):
+        if tot:
+            ax.text(xi, tot + bottom.max() * 0.01, f"{int(tot)}", ha="center", va="bottom", fontsize=12)
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels, fontsize=13)
+    ax.set_ylabel("Modules")
+    ax.set_ylim(0, bottom.max() * 1.15)
+    ax.xaxis.grid(False)
+    ax2 = ax.twinx()
+    ax2.plot(x, assembled, color="#9e9e9e", linestyle="--", linewidth=2, marker="o", markersize=5,
+             label="Quads assembled (cumulative)")
+    ax2.set_ylabel("Quads assembled", color="#757575")
+    ax2.tick_params(axis="y", labelcolor="#757575")
+    ax2.set_ylim(0, assembled.max() * 1.1)
+    ax2.grid(False)
+    ax.text(0.01, 0.97, f"Data: {data_date_str()}", transform=ax.transAxes, ha="left", va="top",
+            fontsize=11, color="gray")
+    h1, l1 = ax.get_legend_handles_labels()
+    h2, l2 = ax2.get_legend_handles_labels()
+    ax.legend(h1[::-1] + h2, l1[::-1] + l2, loc="upper left", bbox_to_anchor=(0, 0.93),
+              fontsize=LEGEND_FONTSIZE - 2, framealpha=0.9)
+    fig.text(0.01, -0.02,
+             "State at the end of each month (last bar: export date), reconstructed from stage sign-offs. "
+             "Unhappy - completed flow: had a Final Cold sign-off before Unhappy; pulled early: no Final Cold sign-off.\n"
+             f"Stuck: not completed, assembled > {STUCK_MIN_AGE_DAYS} d earlier and no stage change for > "
+             f"{STUCK_MIN_IDLE_DAYS} d (as of each date). Modules leave the backlog when moved to Graveyard, reworked or completed.",
+             ha="left", va="top", fontsize=11, color="#444444", linespacing=1.4)
+    out = f"{OUTPUT}/problem_backlog_monthly.png"
+    fig.savefig(out, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    print(f"Saved: {out}")
+
+
+POST_FC_ORDER = ["MODULE/FINAL_COLD", "MODULE/FINAL_METROLOGY", "MODULE/QC_STATUS",
+                 "MODULE/COMPLETE", "MODULE/RECEPTION", "MODULE/TAB_CUTTING", "MODULE/LOADED"]
+
+
+# Columns merged for the 1D stage plot (key -> column it is counted under).
+STAGE_1D_MERGE = {
+    "MODULE/INITIAL_COLD": "MODULE/INITIAL_WARM",
+    "MODULE/POST_PARYLENE_COLD": "MODULE/POST_PARYLENE",
+    "MODULE/POST_PARYLENE_WARM": "MODULE/POST_PARYLENE",
+    "MODULE/QC_CROSSCHECK": "MODULE/FINAL_WARM",
+    **{st: "MODULE/FINAL_COLD" for st in POST_FC_ORDER if st != "MODULE/FINAL_COLD"},
+}
+
+
+def plot_stage_1d(cur: pd.DataFrame) -> None:
+    """Stacked bars per stage: stuck modules at that stage, and Unhappy modules by their
+    last sign-off before Unhappy."""
+    cur = cur.assign(stage=cur.stage.map(lambda st: STAGE_1D_MERGE.get(st, st)))
+    cur = cur[cur.stage != "MODULE/GRAVEYARD"]  # revived-from-Graveyard modules: not a flow stage
+    order = [st for st in STAGE_ORDER + POST_FC_ORDER if st not in STAGE_1D_MERGE]
+    stages = [st for st in order if st in set(cur.stage)]
+    stages += sorted(set(cur.stage.dropna()) - set(stages))
+    tab = pd.crosstab(cur.stage, cur.cat).reindex(index=stages, columns=[k for k, *_ in CATS], fill_value=0)
+
+    sns.set_theme(style="whitegrid", context="talk")
+    fig, ax = plt.subplots(figsize=(13, 8), constrained_layout=True)
+    ax.set_title("All Clusters - Quads: where problem modules leave the flow", fontsize=24, pad=12)
+    x = np.arange(len(stages))
+    bottom = np.zeros(len(stages))
+    for k, lbl, col in CATS[::-1]:  # stuck at the bottom: it's 'at' the stage
+        ax.bar(x, tab[k], bottom=bottom, color=col, alpha=0.9, width=0.75, label=lbl, edgecolor="white")
+        bottom = bottom + tab[k].to_numpy()
+    for xi, tot in zip(x, bottom):
+        if tot:
+            ax.text(xi, tot + bottom.max() * 0.01, f"{int(tot)}", ha="center", va="bottom", fontsize=13)
+    pretty = [st.replace("MODULE/", "").replace("_", " ").title()
+              .replace("Lts", "LTS").replace("Qc ", "QC ") for st in stages]
+    ax.set_xticks(x)
+    ax.set_xticklabels(pretty, rotation=40, ha="right", fontsize=14)
+    ax.set_ylabel("Modules")
+    ax.set_ylim(0, bottom.max() * 1.12)
+    ax.xaxis.grid(False)
+    ax.text(0.99, 0.97, f"Data: {data_date_str()}", transform=ax.transAxes, ha="right", va="top",
+            fontsize=11, color="gray")
+    handles, labels = ax.get_legend_handles_labels()
+    ax.legend(handles[::-1], labels[::-1], loc="upper right", bbox_to_anchor=(1, 0.93),
+              fontsize=LEGEND_FONTSIZE - 2, framealpha=0.9)
+    fig.text(0.01, -0.02,
+             "Current backlog, stages in pipeline order. Stuck: the stage the module is sitting at. "
+             "Unhappy: the last sign-off before the module was moved to Unhappy.\n"
+             "Merged: Initial Cold into Initial Warm; Post Parylene Warm/Cold into Post Parylene; QC Crosscheck into Final Warm;\n"
+             "Final Cold and every later stage (Final Metrology, QC Status, Complete, Reception, ...) into Final Cold.",
+             ha="left", va="top", fontsize=11, color="#444444")
+    out = f"{OUTPUT}/problem_backlog_stages_1d.png"
+    fig.savefig(out, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    print(f"Saved: {out}")
+
+
+def main() -> None:
+    _, quads = load_quads()
+    info, hist, ref = build(quads)
+    print(f"Reference date (latest stage change): {ref:%Y-%m-%d}")
+    plot_over_time(info, hist, ref)
+    plot_monthly(info, hist, ref)
+    cur = current_backlog(info, hist, ref)
+    plot_by_cluster(info, cur)
+    plot_stages(cur)
+    plot_stage_1d(cur)
+
+
+if __name__ == "__main__":
+    main()
