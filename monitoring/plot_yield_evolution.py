@@ -403,6 +403,7 @@ def build_cumulative_fig_from_table(title: str, tbl: pd.DataFrame) -> plt.Figure
         rotation=XTICK_ROTATION,
         categories=CATEGORIES,
     )
+    ax.set_ylabel("Cumulative Yield (%)")
 
     return fig
 

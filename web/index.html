@@ -165,6 +165,28 @@
     #ctrl-yield-backlog:checked   ~ #yield-overview  { display: none; }
     #ctrl-yield-backlog:checked   ~ #yield-backlog   { display: block; }
 
+    /* Problem backlog: all-clusters plots, or the selected cluster's plots (by site) */
+    #ctrl-cluster-PIXEL_MODULE_JAPAN:checked        ~ #panel-yield #backlog-all,
+    #ctrl-cluster-PIXEL_MODULE_CERN_JAPAN:checked   ~ #panel-yield #backlog-all,
+    #ctrl-cluster-PIXEL_MODULE_FRANCE:checked       ~ #panel-yield #backlog-all,
+    #ctrl-cluster-PIXEL_MODULE_GERMANY_BMBF:checked ~ #panel-yield #backlog-all,
+    #ctrl-cluster-PIXEL_MODULE_GERMANY_MPI:checked  ~ #panel-yield #backlog-all,
+    #ctrl-cluster-PIXEL_MODULE_UK:checked           ~ #panel-yield #backlog-all,
+    #ctrl-cluster-PIXEL_MODULE_USA:checked          ~ #panel-yield #backlog-all,
+    #ctrl-cluster-PIXEL_MODULE_ITALY:checked        ~ #panel-yield #backlog-all,
+    #ctrl-cluster-PIXEL_MODULE_CERN:checked         ~ #panel-yield #backlog-all
+    { display: none; }
+
+    #ctrl-cluster-PIXEL_MODULE_JAPAN:checked        ~ #panel-yield #backlog-summary-PIXEL_MODULE_JAPAN { display: grid; }
+    #ctrl-cluster-PIXEL_MODULE_CERN_JAPAN:checked   ~ #panel-yield #backlog-summary-PIXEL_MODULE_CERN_JAPAN { display: grid; }
+    #ctrl-cluster-PIXEL_MODULE_FRANCE:checked       ~ #panel-yield #backlog-summary-PIXEL_MODULE_FRANCE { display: grid; }
+    #ctrl-cluster-PIXEL_MODULE_GERMANY_BMBF:checked ~ #panel-yield #backlog-summary-PIXEL_MODULE_GERMANY_BMBF { display: grid; }
+    #ctrl-cluster-PIXEL_MODULE_GERMANY_MPI:checked  ~ #panel-yield #backlog-summary-PIXEL_MODULE_GERMANY_MPI { display: grid; }
+    #ctrl-cluster-PIXEL_MODULE_UK:checked           ~ #panel-yield #backlog-summary-PIXEL_MODULE_UK { display: grid; }
+    #ctrl-cluster-PIXEL_MODULE_USA:checked          ~ #panel-yield #backlog-summary-PIXEL_MODULE_USA { display: grid; }
+    #ctrl-cluster-PIXEL_MODULE_ITALY:checked        ~ #panel-yield #backlog-summary-PIXEL_MODULE_ITALY { display: grid; }
+    #ctrl-cluster-PIXEL_MODULE_CERN:checked         ~ #panel-yield #backlog-summary-PIXEL_MODULE_CERN { display: grid; }
+
     /* Evolution: hide all-clusters plot and show per-cluster yield-by-month/batch for each specific cluster */
     #ctrl-cluster-PIXEL_MODULE_JAPAN:checked        ~ #panel-yield #evolution-all,
     #ctrl-cluster-PIXEL_MODULE_CERN_JAPAN:checked   ~ #panel-yield #evolution-all,
@@ -1045,66 +1067,77 @@
 
   </div><!-- end yield-overview -->
 
-  <!-- Evolution: yield by month and by batch -->
+  <!-- Evolution: 2x2 — by quarter, by batch / by month, cumulative -->
   <div id="yield-evolution" class="hidden">
 
   <div id="evolution-all" class="overview-grid">
     <div class="panel"><img src="plots/quad_yield_by_quarter_all_clusters.png" alt="Quad yield by quarter — all clusters"></div>
     <div class="panel"><img src="plots/quad_yield_by_batch_all_clusters.png" alt="Quad yield by batch — all clusters"></div>
+    <div class="panel"><img src="plots/quad_yield_by_month_all_clusters.png" alt="Quad yield by month — all clusters"></div>
+    <div class="panel"><img src="plots/quad_yield_cumulative_all_clusters.png" alt="Quad yield cumulative — all clusters"></div>
   </div>
 
-  <div id="evolution-summary-PIXEL_MODULE_JAPAN" class="overview-grid hidden" style="grid-template-columns: 1fr 1fr 1fr;">
-    <div class="panel"><img src="plots/quad_yield_by_month_Japan.png" alt="Quad yield by month — Japan"></div>
+  <div id="evolution-summary-PIXEL_MODULE_JAPAN" class="overview-grid hidden">
     <div class="panel"><img src="plots/quad_yield_by_quarter_Japan.png" alt="Quad yield by quarter — Japan"></div>
     <div class="panel"><img src="plots/quad_yield_by_batch_Japan.png" alt="Quad yield by batch — Japan"></div>
+    <div class="panel"><img src="plots/quad_yield_by_month_Japan.png" alt="Quad yield by month — Japan"></div>
+    <div class="panel"><img src="plots/quad_yield_cumulative_Japan.png" alt="Quad yield cumulative — Japan"></div>
   </div>
 
-  <div id="evolution-summary-PIXEL_MODULE_CERN_JAPAN" class="overview-grid hidden" style="grid-template-columns: 1fr 1fr 1fr;">
-    <div class="panel"><img src="plots/quad_yield_by_month_CERN_JAPAN.png" alt="Quad yield by month — CERN–Japan"></div>
+  <div id="evolution-summary-PIXEL_MODULE_CERN_JAPAN" class="overview-grid hidden">
     <div class="panel"><img src="plots/quad_yield_by_quarter_CERN_JAPAN.png" alt="Quad yield by quarter — CERN–Japan"></div>
     <div class="panel"><img src="plots/quad_yield_by_batch_CERN_JAPAN.png" alt="Quad yield by batch — CERN–Japan"></div>
+    <div class="panel"><img src="plots/quad_yield_by_month_CERN_JAPAN.png" alt="Quad yield by month — CERN–Japan"></div>
+    <div class="panel"><img src="plots/quad_yield_cumulative_CERN_JAPAN.png" alt="Quad yield cumulative — CERN–Japan"></div>
   </div>
 
-  <div id="evolution-summary-PIXEL_MODULE_FRANCE" class="overview-grid hidden" style="grid-template-columns: 1fr 1fr 1fr;">
-    <div class="panel"><img src="plots/quad_yield_by_month_France.png" alt="Quad yield by month — France"></div>
+  <div id="evolution-summary-PIXEL_MODULE_FRANCE" class="overview-grid hidden">
     <div class="panel"><img src="plots/quad_yield_by_quarter_France.png" alt="Quad yield by quarter — France"></div>
     <div class="panel"><img src="plots/quad_yield_by_batch_France.png" alt="Quad yield by batch — France"></div>
+    <div class="panel"><img src="plots/quad_yield_by_month_France.png" alt="Quad yield by month — France"></div>
+    <div class="panel"><img src="plots/quad_yield_cumulative_France.png" alt="Quad yield cumulative — France"></div>
   </div>
 
-  <div id="evolution-summary-PIXEL_MODULE_GERMANY_BMBF" class="overview-grid hidden" style="grid-template-columns: 1fr 1fr 1fr;">
-    <div class="panel"><img src="plots/quad_yield_by_month_Germany_BMBF.png" alt="Quad yield by month — Germany BMBF"></div>
+  <div id="evolution-summary-PIXEL_MODULE_GERMANY_BMBF" class="overview-grid hidden">
     <div class="panel"><img src="plots/quad_yield_by_quarter_Germany_BMBF.png" alt="Quad yield by quarter — Germany BMBF"></div>
     <div class="panel"><img src="plots/quad_yield_by_batch_Germany_BMBF.png" alt="Quad yield by batch — Germany BMBF"></div>
+    <div class="panel"><img src="plots/quad_yield_by_month_Germany_BMBF.png" alt="Quad yield by month — Germany BMBF"></div>
+    <div class="panel"><img src="plots/quad_yield_cumulative_Germany_BMBF.png" alt="Quad yield cumulative — Germany BMBF"></div>
   </div>
 
-  <div id="evolution-summary-PIXEL_MODULE_GERMANY_MPI" class="overview-grid hidden" style="grid-template-columns: 1fr 1fr 1fr;">
-    <div class="panel"><img src="plots/quad_yield_by_month_Germany_MPI.png" alt="Quad yield by month — Germany MPI"></div>
+  <div id="evolution-summary-PIXEL_MODULE_GERMANY_MPI" class="overview-grid hidden">
     <div class="panel"><img src="plots/quad_yield_by_quarter_Germany_MPI.png" alt="Quad yield by quarter — Germany MPI"></div>
     <div class="panel"><img src="plots/quad_yield_by_batch_Germany_MPI.png" alt="Quad yield by batch — Germany MPI"></div>
+    <div class="panel"><img src="plots/quad_yield_by_month_Germany_MPI.png" alt="Quad yield by month — Germany MPI"></div>
+    <div class="panel"><img src="plots/quad_yield_cumulative_Germany_MPI.png" alt="Quad yield cumulative — Germany MPI"></div>
   </div>
 
-  <div id="evolution-summary-PIXEL_MODULE_UK" class="overview-grid hidden" style="grid-template-columns: 1fr 1fr 1fr;">
-    <div class="panel"><img src="plots/quad_yield_by_month_UK.png" alt="Quad yield by month — UK"></div>
+  <div id="evolution-summary-PIXEL_MODULE_UK" class="overview-grid hidden">
     <div class="panel"><img src="plots/quad_yield_by_quarter_UK.png" alt="Quad yield by quarter — UK"></div>
     <div class="panel"><img src="plots/quad_yield_by_batch_UK.png" alt="Quad yield by batch — UK"></div>
+    <div class="panel"><img src="plots/quad_yield_by_month_UK.png" alt="Quad yield by month — UK"></div>
+    <div class="panel"><img src="plots/quad_yield_cumulative_UK.png" alt="Quad yield cumulative — UK"></div>
   </div>
 
-  <div id="evolution-summary-PIXEL_MODULE_USA" class="overview-grid hidden" style="grid-template-columns: 1fr 1fr 1fr;">
-    <div class="panel"><img src="plots/quad_yield_by_month_USA.png" alt="Quad yield by month — USA"></div>
+  <div id="evolution-summary-PIXEL_MODULE_USA" class="overview-grid hidden">
     <div class="panel"><img src="plots/quad_yield_by_quarter_USA.png" alt="Quad yield by quarter — USA"></div>
     <div class="panel"><img src="plots/quad_yield_by_batch_USA.png" alt="Quad yield by batch — USA"></div>
+    <div class="panel"><img src="plots/quad_yield_by_month_USA.png" alt="Quad yield by month — USA"></div>
+    <div class="panel"><img src="plots/quad_yield_cumulative_USA.png" alt="Quad yield cumulative — USA"></div>
   </div>
 
-  <div id="evolution-summary-PIXEL_MODULE_ITALY" class="overview-grid hidden" style="grid-template-columns: 1fr 1fr 1fr;">
-    <div class="panel"><img src="plots/quad_yield_by_month_Italy.png" alt="Quad yield by month — Italy"></div>
+  <div id="evolution-summary-PIXEL_MODULE_ITALY" class="overview-grid hidden">
     <div class="panel"><img src="plots/quad_yield_by_quarter_Italy.png" alt="Quad yield by quarter — Italy"></div>
     <div class="panel"><img src="plots/quad_yield_by_batch_Italy.png" alt="Quad yield by batch — Italy"></div>
+    <div class="panel"><img src="plots/quad_yield_by_month_Italy.png" alt="Quad yield by month — Italy"></div>
+    <div class="panel"><img src="plots/quad_yield_cumulative_Italy.png" alt="Quad yield cumulative — Italy"></div>
   </div>
 
-  <div id="evolution-summary-PIXEL_MODULE_CERN" class="overview-grid hidden" style="grid-template-columns: 1fr 1fr 1fr;">
-    <div class="panel"><img src="plots/quad_yield_by_month_CERN.png" alt="Quad yield by month — CERN"></div>
+  <div id="evolution-summary-PIXEL_MODULE_CERN" class="overview-grid hidden">
     <div class="panel"><img src="plots/quad_yield_by_quarter_CERN.png" alt="Quad yield by quarter — CERN"></div>
     <div class="panel"><img src="plots/quad_yield_by_batch_CERN.png" alt="Quad yield by batch — CERN"></div>
+    <div class="panel"><img src="plots/quad_yield_by_month_CERN.png" alt="Quad yield by month — CERN"></div>
+    <div class="panel"><img src="plots/quad_yield_cumulative_CERN.png" alt="Quad yield cumulative — CERN"></div>
   </div>
 
   </div><!-- end yield-evolution -->
@@ -1173,15 +1206,89 @@
 
   </div><!-- end yield-breakdown -->
 
-  <!-- Problem backlog: Unhappy + stuck modules (all clusters, independent of the cluster picker) -->
+  <!-- Problem backlog: Unhappy + stuck modules; per cluster broken down by current site -->
   <div id="yield-backlog" class="hidden">
-  <div class="overview-grid">
-    <div class="panel"><img src="plots/problem_backlog_over_time.png" alt="Open problem modules over time"></div>
-    <div class="panel"><img src="plots/problem_backlog_monthly.png" alt="Open problem modules at month end"></div>
-    <div class="panel"><img src="plots/problem_backlog_by_cluster.png" alt="Current problem backlog by cluster"></div>
-    <div class="panel"><img src="plots/problem_backlog_stages_1d.png" alt="Where problem modules leave the flow — by stage"></div>
-    <div class="panel" style="grid-column: 1 / -1;"><img src="plots/problem_backlog_stages.png" alt="Where problem modules leave the flow — stage x cluster"></div>
+
+  <div id="backlog-all" class="overview-grid">
+    <div class="panel"><img src="plots/problem_backlog_over_time.png" alt="Open problem modules over time — all clusters"></div>
+    <div class="panel"><img src="plots/problem_backlog_monthly.png" alt="Open problem modules at month end — all clusters"></div>
+    <div class="panel"><img src="plots/problem_backlog_by_cluster.png" alt="Current problem backlog by cluster — all clusters"></div>
+    <div class="panel"><img src="plots/problem_backlog_stages_1d.png" alt="Where problem modules leave the flow by stage — all clusters"></div>
+    <div class="panel" style="grid-column: 1 / -1;"><img src="plots/problem_backlog_stages.png" alt="Where problem modules leave the flow, stage x cluster — all clusters"></div>
   </div>
+
+  <div id="backlog-summary-PIXEL_MODULE_JAPAN" class="overview-grid hidden">
+    <div class="panel"><img src="plots/problem_backlog_over_time_Japan.png" alt="Open problem modules over time — Japan"></div>
+    <div class="panel"><img src="plots/problem_backlog_monthly_Japan.png" alt="Open problem modules at month end — Japan"></div>
+    <div class="panel"><img src="plots/problem_backlog_by_site_Japan.png" alt="Current problem backlog by site — Japan"></div>
+    <div class="panel"><img src="plots/problem_backlog_stages_1d_Japan.png" alt="Where problem modules leave the flow by stage — Japan"></div>
+    <div class="panel" style="grid-column: 1 / -1;"><img src="plots/problem_backlog_stages_Japan.png" alt="Where problem modules leave the flow, stage x site — Japan"></div>
+  </div>
+
+  <div id="backlog-summary-PIXEL_MODULE_CERN_JAPAN" class="overview-grid hidden">
+    <div class="panel"><img src="plots/problem_backlog_over_time_CERN_JAPAN.png" alt="Open problem modules over time — CERN–Japan"></div>
+    <div class="panel"><img src="plots/problem_backlog_monthly_CERN_JAPAN.png" alt="Open problem modules at month end — CERN–Japan"></div>
+    <div class="panel"><img src="plots/problem_backlog_by_site_CERN_JAPAN.png" alt="Current problem backlog by site — CERN–Japan"></div>
+    <div class="panel"><img src="plots/problem_backlog_stages_1d_CERN_JAPAN.png" alt="Where problem modules leave the flow by stage — CERN–Japan"></div>
+    <div class="panel" style="grid-column: 1 / -1;"><img src="plots/problem_backlog_stages_CERN_JAPAN.png" alt="Where problem modules leave the flow, stage x site — CERN–Japan"></div>
+  </div>
+
+  <div id="backlog-summary-PIXEL_MODULE_FRANCE" class="overview-grid hidden">
+    <div class="panel"><img src="plots/problem_backlog_over_time_France.png" alt="Open problem modules over time — France"></div>
+    <div class="panel"><img src="plots/problem_backlog_monthly_France.png" alt="Open problem modules at month end — France"></div>
+    <div class="panel"><img src="plots/problem_backlog_by_site_France.png" alt="Current problem backlog by site — France"></div>
+    <div class="panel"><img src="plots/problem_backlog_stages_1d_France.png" alt="Where problem modules leave the flow by stage — France"></div>
+    <div class="panel" style="grid-column: 1 / -1;"><img src="plots/problem_backlog_stages_France.png" alt="Where problem modules leave the flow, stage x site — France"></div>
+  </div>
+
+  <div id="backlog-summary-PIXEL_MODULE_GERMANY_BMBF" class="overview-grid hidden">
+    <div class="panel"><img src="plots/problem_backlog_over_time_Germany_BMBF.png" alt="Open problem modules over time — Germany BMBF"></div>
+    <div class="panel"><img src="plots/problem_backlog_monthly_Germany_BMBF.png" alt="Open problem modules at month end — Germany BMBF"></div>
+    <div class="panel"><img src="plots/problem_backlog_by_site_Germany_BMBF.png" alt="Current problem backlog by site — Germany BMBF"></div>
+    <div class="panel"><img src="plots/problem_backlog_stages_1d_Germany_BMBF.png" alt="Where problem modules leave the flow by stage — Germany BMBF"></div>
+    <div class="panel" style="grid-column: 1 / -1;"><img src="plots/problem_backlog_stages_Germany_BMBF.png" alt="Where problem modules leave the flow, stage x site — Germany BMBF"></div>
+  </div>
+
+  <div id="backlog-summary-PIXEL_MODULE_GERMANY_MPI" class="overview-grid hidden">
+    <div class="panel"><img src="plots/problem_backlog_over_time_Germany_MPI.png" alt="Open problem modules over time — Germany MPI"></div>
+    <div class="panel"><img src="plots/problem_backlog_monthly_Germany_MPI.png" alt="Open problem modules at month end — Germany MPI"></div>
+    <div class="panel"><img src="plots/problem_backlog_by_site_Germany_MPI.png" alt="Current problem backlog by site — Germany MPI"></div>
+    <div class="panel"><img src="plots/problem_backlog_stages_1d_Germany_MPI.png" alt="Where problem modules leave the flow by stage — Germany MPI"></div>
+    <div class="panel" style="grid-column: 1 / -1;"><img src="plots/problem_backlog_stages_Germany_MPI.png" alt="Where problem modules leave the flow, stage x site — Germany MPI"></div>
+  </div>
+
+  <div id="backlog-summary-PIXEL_MODULE_UK" class="overview-grid hidden">
+    <div class="panel"><img src="plots/problem_backlog_over_time_UK.png" alt="Open problem modules over time — UK"></div>
+    <div class="panel"><img src="plots/problem_backlog_monthly_UK.png" alt="Open problem modules at month end — UK"></div>
+    <div class="panel"><img src="plots/problem_backlog_by_site_UK.png" alt="Current problem backlog by site — UK"></div>
+    <div class="panel"><img src="plots/problem_backlog_stages_1d_UK.png" alt="Where problem modules leave the flow by stage — UK"></div>
+    <div class="panel" style="grid-column: 1 / -1;"><img src="plots/problem_backlog_stages_UK.png" alt="Where problem modules leave the flow, stage x site — UK"></div>
+  </div>
+
+  <div id="backlog-summary-PIXEL_MODULE_USA" class="overview-grid hidden">
+    <div class="panel"><img src="plots/problem_backlog_over_time_USA.png" alt="Open problem modules over time — USA"></div>
+    <div class="panel"><img src="plots/problem_backlog_monthly_USA.png" alt="Open problem modules at month end — USA"></div>
+    <div class="panel"><img src="plots/problem_backlog_by_site_USA.png" alt="Current problem backlog by site — USA"></div>
+    <div class="panel"><img src="plots/problem_backlog_stages_1d_USA.png" alt="Where problem modules leave the flow by stage — USA"></div>
+    <div class="panel" style="grid-column: 1 / -1;"><img src="plots/problem_backlog_stages_USA.png" alt="Where problem modules leave the flow, stage x site — USA"></div>
+  </div>
+
+  <div id="backlog-summary-PIXEL_MODULE_ITALY" class="overview-grid hidden">
+    <div class="panel"><img src="plots/problem_backlog_over_time_Italy.png" alt="Open problem modules over time — Italy"></div>
+    <div class="panel"><img src="plots/problem_backlog_monthly_Italy.png" alt="Open problem modules at month end — Italy"></div>
+    <div class="panel"><img src="plots/problem_backlog_by_site_Italy.png" alt="Current problem backlog by site — Italy"></div>
+    <div class="panel"><img src="plots/problem_backlog_stages_1d_Italy.png" alt="Where problem modules leave the flow by stage — Italy"></div>
+    <div class="panel" style="grid-column: 1 / -1;"><img src="plots/problem_backlog_stages_Italy.png" alt="Where problem modules leave the flow, stage x site — Italy"></div>
+  </div>
+
+  <div id="backlog-summary-PIXEL_MODULE_CERN" class="overview-grid hidden">
+    <div class="panel"><img src="plots/problem_backlog_over_time_CERN.png" alt="Open problem modules over time — CERN"></div>
+    <div class="panel"><img src="plots/problem_backlog_monthly_CERN.png" alt="Open problem modules at month end — CERN"></div>
+    <div class="panel"><img src="plots/problem_backlog_by_site_CERN.png" alt="Current problem backlog by site — CERN"></div>
+    <div class="panel"><img src="plots/problem_backlog_stages_1d_CERN.png" alt="Where problem modules leave the flow by stage — CERN"></div>
+    <div class="panel" style="grid-column: 1 / -1;"><img src="plots/problem_backlog_stages_CERN.png" alt="Where problem modules leave the flow, stage x site — CERN"></div>
+  </div>
+
   </div><!-- end yield-backlog -->
 
 </div><!-- end panel-yield -->
