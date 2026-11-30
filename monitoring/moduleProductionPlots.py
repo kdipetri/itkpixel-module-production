@@ -277,6 +277,8 @@ def main():
                                    title="All Clusters — Quads", data_date=data_date, fraction=True, freq='Q')
     create_graveyard_flags_by_month(quad_df, f"{PLOTS}/graveyard_bad_flags_by_graveyard_month.png",
                                     title="All Clusters — Quads", data_date=data_date, when='graveyard')
+    create_graveyard_flags_by_month(quad_df, f"{PLOTS}/graveyard_bad_flags_by_graveyard_month_fraction.png",
+                                    title="All Clusters — Quads", data_date=data_date, when='graveyard', fraction=True)
     # Per cluster (colours fixed by the all-cluster data via ref=quad_df)
     for cluster in CLUSTERS:
         df_cluster = quad_df[quad_df['MODULE.cluster_code'] == cluster]
@@ -290,6 +292,10 @@ def main():
                                           fraction=True, **kw)
         create_graveyard_flags_by_month(df_cluster, f"{PLOTS}/graveyard_bad_flags_by_graveyard_month_{cluster}.png",
                                         title=title, data_date=data_date, when='graveyard')
+        create_graveyard_flags_by_month(df_cluster, f"{PLOTS}/graveyard_bad_flags_by_graveyard_month_fraction_{cluster}.png",
+                                        title=title, data_date=data_date, when='graveyard', fraction=True)
+        create_graveyard_flags_monthly(df_cluster, f"{PLOTS}/graveyard_bad_flags_monthly_{cluster}.png", **kw)
+        create_graveyard_flags_monthly(df_cluster, f"{PLOTS}/graveyard_bad_flags_quarterly_{cluster}.png", freq='Q', **kw)
     create_batch_duration_plot(quad_df, CLUSTERS, str(PLOTS), data_date=data_date)
     create_batch_duration_plot(quad_df, ['ALL'], str(PLOTS), data_date=data_date)
     modules_last_month(quad_df, CLUSTERS)
