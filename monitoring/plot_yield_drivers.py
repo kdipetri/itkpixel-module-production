@@ -199,16 +199,17 @@ def prepare(denom: pd.DataFrame) -> pd.DataFrame:
 # legend top -> bottom; the stacked bars stack the reverse, so removed/stalled modules sit at
 # the bottom). Each group has its own colour family; Stuck / Graveyard match the other tabs.
 CATEGORY_GROUPS: list[tuple[str, list[tuple[str, str]]]] = [
-    ("Sensor", [("IV Measure", "#d62728")]),
-    ("Powering &\ncalibration", [("SLDO", "#a63603"), ("Analog Readback", "#e6550d"), ("ADC Calibration", "#fd8d3c"),
-                                 ("VCal Calibration", "#fdae6b"), ("LP Mode", "#fdd0a2")]),
-    ("Readout &\ntuning", [("Data Transmission", "#08519c"), ("Tuning", "#4292c6"), ("Injection Capacitance", "#9ecae1")]),
-    ("Pixel quality", [("Min Health Test", "#006d2c"), ("Pixel Failure Analysis", "#31a354"),
-                       ("Disabled Columns", "#74c476"), ("Bad Pixels", "#c7e9c0")]),
-    ("Non-electrical", [(NONEL_TESTS, "#8c6d31")]),
-    ("Not measured", [("Missing data only", "#d9d9d9")]),
-    ("Removed /\nstalled", [(BAD_FLAG, "#e377c2"), (UNHAPPY_NO_TEST, "#525252"), (STUCK, "#9575cd"),
-                            (GRAVEYARD, "#888888")]),
+    ("Sensor", [("IV Measure", "#08306b")]),                                   # navy (pixel quality: lighter blues)
+    ("Powering &\ncalibration", [("SLDO", "#99000d"), ("Analog Readback", "#cb181d"), ("ADC Calibration", "#ef3b2c"),
+                                 ("VCal Calibration", "#fb6a4a"), ("LP Mode", "#fcbba1")]),            # reds
+    ("Readout &\ntuning", [("Data Transmission", "#d94801"), ("Tuning", "#fd8d3c"),
+                           ("Injection Capacitance", "#fdd0a2")]),                                     # oranges
+    ("Pixel quality", [("Min Health Test", "#2171b5"), ("Pixel Failure Analysis", "#6baed6"),
+                       ("Disabled Columns", "#9ecae1"), ("Bad Pixels", "#c6dbef")]),                   # blues
+    ("Non-electrical", [(NONEL_TESTS, "#31a354")]),                                                    # green
+    ("Not measured", [("Missing data only", "#d9d9d9")]),                                              # light grey
+    ("Removed /\nstalled", [(BAD_FLAG, "#ffd92f"), (UNHAPPY_NO_TEST, "#d4a017"),                        # yellows
+                            (STUCK, "#9575cd"), (GRAVEYARD, "#888888")]),                              # purple, grey
 ]
 
 
