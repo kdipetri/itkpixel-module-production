@@ -37,3 +37,15 @@ def shorten_batch_name(name):
     if date:
         parts.append(f"({date})")
     return ' '.join(parts)
+
+
+def _heatmap_cmap():
+    """Shared heatmap palette: matplotlib 'Blues' from a light blue (not white, so small
+    non-zero cells stand out from the empty white ones) to navy."""
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import LinearSegmentedColormap
+    import numpy as np
+    return LinearSegmentedColormap.from_list("heat_blues", plt.get_cmap("Blues")(np.linspace(0.18, 1.0, 256)))
+
+
+HEATMAP_CMAP = _heatmap_cmap()

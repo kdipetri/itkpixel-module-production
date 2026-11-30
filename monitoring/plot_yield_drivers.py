@@ -41,6 +41,7 @@ from itkprod.grading import (
     load_quads,
 )
 from itkprod.paths import PLOTS
+from itkprod.plotting import HEATMAP_CMAP
 
 LOADABLE = "GRADING.GRADE.loadable"
 FIGSIZE = (15, 8.5)
@@ -376,7 +377,7 @@ def plot_by_month(df: pd.DataFrame, label: str, out: str, order: list[str], frac
     ax.set_title(f"{label} — " + ("failure rate (%)" if fraction else "failed modules") +
                  " by category and month assembled", fontsize=21, pad=12)
     vmax = max(np.nanmax(m), 1)
-    ax.imshow(np.where(m > 0, m, np.nan), aspect="auto", cmap="Reds", vmin=0, vmax=vmax)
+    ax.imshow(np.where(m > 0, m, np.nan), aspect="auto", cmap=HEATMAP_CMAP, vmin=0, vmax=vmax)
     small = len(months) > 16
     fs = 9 if small else 11
     for i in range(m.shape[0]):

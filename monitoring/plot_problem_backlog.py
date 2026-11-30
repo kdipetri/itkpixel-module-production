@@ -47,6 +47,7 @@ from itkprod.grading import (
     load_quads,
 )
 from itkprod.paths import PLOTS
+from itkprod.plotting import HEATMAP_CMAP
 
 
 BACKLOG_SINCE = pd.Timestamp("2025-01-01", tz="UTC")
@@ -274,7 +275,7 @@ def plot_stage_vs_month(cur: pd.DataFrame, cat: str, ref: pd.Timestamp,
     # Fixed size so the stuck and Unhappy-early heatmaps line up side by side on the website
     fig, ax = plt.subplots(figsize=(16, 10), constrained_layout=True)
     vmax = max(data.max(), 1)
-    ax.imshow(np.where(data > 0, data, np.nan), aspect="auto", cmap="YlOrRd", vmin=0, vmax=vmax)
+    ax.imshow(np.where(data > 0, data, np.nan), aspect="auto", cmap=HEATMAP_CMAP, vmin=0, vmax=vmax)
     for i in range(data.shape[0]):
         for j in range(data.shape[1]):
             if data[i, j]:

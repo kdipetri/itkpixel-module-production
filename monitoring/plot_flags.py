@@ -6,7 +6,7 @@ from matplotlib.colors import PowerNorm
 import pandas as pd
 
 from plot_throughput import _legend_with_counts
-from itkprod.plotting import add_data_timestamp
+from itkprod.plotting import HEATMAP_CMAP, add_data_timestamp
 
 # BAD flag categories, matching the "BAD Flags for GRAVEYARD Modules" dashboard plot.
 # Patterns are full-match regexes on MODULE.flags codes; a module can fall in several.
@@ -83,7 +83,7 @@ def create_graveyard_flags_by_month(df, base_path, title='All Clusters — Quads
         data = np.nan_to_num(data)
     # sqrt scale so a single bulk month (e.g. a cell-isolation batch) doesn't wash out the rest
     norm = PowerNorm(gamma=0.5, vmin=0, vmax=data.max() * 1.15)
-    ax.imshow(np.where(data > 0, data, np.nan), cmap='Reds', aspect='auto', norm=norm)
+    ax.imshow(np.where(data > 0, data, np.nan), cmap=HEATMAP_CMAP, aspect='auto', norm=norm)
     for i in range(len(rows)):
         for j in range(len(months)):
             v = data[i, j]
