@@ -225,6 +225,10 @@ def category_colors(df: pd.DataFrame) -> tuple[list[str], dict[str, str]]:
     return order, colors
 
 
+# Groups drawn without a separator between them in the heatmaps (all electrical test failures)
+ELECTRICAL_TEST_GROUPS = {"Powering &\ncalibration", "Readout &\ntuning", "Pixel quality"}
+
+
 def _group_of(cat: str) -> str:
     return next((g for g, cats in CATEGORY_GROUPS if any(c == cat for c, _ in cats)), "Other")
 
@@ -395,15 +399,12 @@ def plot_by_month(df: pd.DataFrame, label: str, out: str, order: list[str], frac
     ax.grid(which="minor", color="white", linewidth=1.5)
     ax.tick_params(which="minor", length=0)
     ax.set_ylim(len(cats) - 0.5, -1.4)
-    groups = [_group_of(c) for c in cats]  # separators and names of the category groups
-    start = 0
-    for k in range(1, len(cats) + 1):
-        if k == len(cats) or groups[k] != groups[start]:
-            if k < len(cats):
-                ax.axhline(k - 0.5, color="#333333", linewidth=1.2)
-            ax.text(len(months) - 0.3, (start + k - 1) / 2, groups[start], ha="left", va="center", fontsize=11,
-                    color="#333333", fontweight="bold")
-            start = k
+    # Dotted separators between sensor | electrical tests | non-electrical | not measured | removed
+    groups = [_group_of(c) for c in cats]
+    for k in range(1, len(cats)):
+        a, b = groups[k - 1], groups[k]
+        if a != b and not {a, b} <= ELECTRICAL_TEST_GROUPS:
+            ax.axhline(k - 0.5, color="black", linestyle=":", linewidth=1.5)
     ax.set_xlabel("Month assembled (n = denominator)")
     cell = ("% of the month's denominator failing with that category" if fraction else
             "number of failed modules in that category")
