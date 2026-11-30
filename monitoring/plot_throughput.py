@@ -167,9 +167,13 @@ def _plot_cumulative_pipeline(ax, module_df, bm_df, flex_df):
         flex_df['PCB.stages'].apply(
             get_earliest_stage_timestamp,
             stage_name=['PCB_RECEPTION_MODULE_SITE', 'PCB_READY_FOR_MODULE', 'COMPLETE', 'MODULE/ASSEMBLY'],
-        ).dropna(),
+        ),
         utc=True,
     )
+    if 'PCB.parent_cts' in flex_df:  # received no later than its module was created
+        flex_times = flex_times.where(flex_times.isna(), pd.concat(
+            [flex_times, pd.to_datetime(flex_df['PCB.parent_cts'], utc=True)], axis=1).min(axis=1))
+    flex_times = flex_times.dropna()
     assembly_times = pd.to_datetime(module_df['MODULE.cts'].dropna(), utc=True)
     pipeline = [
         ('Bare Module Reception', bm_times,   BM_COLOR,                                ':'),

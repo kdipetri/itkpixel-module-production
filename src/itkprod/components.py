@@ -109,6 +109,13 @@ def filter_components(module_df, bm_df, flex_df):
         ('PCB_RECEPTION_MODULE_SITE', 'MODULE/INIT', 'MODULE/ASSEMBLY'),
         flex_df['PCB.currentLocation_code'],
     )
+    # A flex already in a module belongs to that module's cluster (as for bare modules: the
+    # location rule can fall back to catch-all entries such as PIXEL_MODULE_IS_TRIPLETS), and
+    # cannot have been received after its module was made (caps late-logged reception dates).
+    parent = flex_df['PCB.hasParent_MODULE']
+    from_parent = parent.map(dict(zip(module_df['MODULE.serialNumber'], module_df['MODULE.cluster_code'])))
+    flex_df.loc[from_parent.notna(), 'PCB.cluster_code'] = from_parent[from_parent.notna()]
+    flex_df['PCB.parent_cts'] = parent.map(dict(zip(module_df['MODULE.serialNumber'], module_df['MODULE.cts'])))
 
     return module_df, bm_df, flex_df
 
