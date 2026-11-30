@@ -195,15 +195,37 @@ def prepare(denom: pd.DataFrame) -> pd.DataFrame:
     return denom
 
 
+# Failure categories grouped by kind of problem, in display order (heatmap rows top -> bottom,
+# legend top -> bottom; the stacked bars stack the reverse, so removed/stalled modules sit at
+# the bottom). Each group has its own colour family; Stuck / Graveyard match the other tabs.
+CATEGORY_GROUPS: list[tuple[str, list[tuple[str, str]]]] = [
+    ("Sensor", [("IV Measure", "#d62728")]),
+    ("Powering &\ncalibration", [("SLDO", "#a63603"), ("Analog Readback", "#e6550d"), ("ADC Calibration", "#fd8d3c"),
+                                 ("VCal Calibration", "#fdae6b"), ("LP Mode", "#fdd0a2")]),
+    ("Readout &\ntuning", [("Data Transmission", "#08519c"), ("Tuning", "#4292c6"), ("Injection Capacitance", "#9ecae1")]),
+    ("Pixel quality", [("Min Health Test", "#006d2c"), ("Pixel Failure Analysis", "#31a354"),
+                       ("Disabled Columns", "#74c476"), ("Bad Pixels", "#c7e9c0")]),
+    ("Non-electrical", [(NONEL_TESTS, "#8c6d31")]),
+    ("Not measured", [("Missing data only", "#d9d9d9")]),
+    ("Removed /\nstalled", [(BAD_FLAG, "#e377c2"), (UNHAPPY_NO_TEST, "#525252"), (STUCK, "#9575cd"),
+                            (GRAVEYARD, "#888888")]),
+]
+
+
 def category_colors(df: pd.DataFrame) -> tuple[list[str], dict[str, str]]:
-    """Categories in descending all-cluster loss order (fixed colours for every plot)."""
-    order = df["_cat"].dropna().value_counts().index.tolist()
-    special = {STUCK: "#9575cd", GRAVEYARD: "#888888", UNHAPPY_NO_TEST: "#3d3d3a", "Missing data only": "#c3c2b7",
-               UNCLASSIFIED: "#e0e0e0"}
-    import itertools
-    palette = itertools.cycle(sns.color_palette("tab20", 20).as_hex() + sns.color_palette("tab20b", 20).as_hex())
-    colors = {c: special.get(c) or next(palette) for c in order}
+    """Categories in CATEGORY_GROUPS order with their colours; categories not listed (e.g.
+    'Unclassified') go last in light grey."""
+    order = [c for _, cats in CATEGORY_GROUPS for c, _ in cats]
+    colors = {c: col for _, cats in CATEGORY_GROUPS for c, col in cats}
+    for c in df["_cat"].dropna().unique():
+        if c not in colors:
+            order.append(c)
+            colors[c] = "#eeeeee"
     return order, colors
+
+
+def _group_of(cat: str) -> str:
+    return next((g for g, cats in CATEGORY_GROUPS if any(c == cat for c, _ in cats)), "Other")
 
 
 def _placeholder(out: str, title: str, msg: str) -> None:
@@ -297,7 +319,7 @@ def plot_trend(df: pd.DataFrame, label: str, out: str, order: list[str], colors:
     ax.set_title(f"{label} — {what} by category and assembly quarter", fontsize=21, pad=12)
     x = np.arange(len(quarters))
     bottom = np.zeros(len(quarters))
-    for cat in order:
+    for cat in reversed(order):  # removed/stalled at the bottom; legend (reversed) reads in display order
         y = np.array([((q == p) & (df["_cat"] == cat)).sum() * (100 / sizes[p] if fraction else 1)
                       for p in quarters], dtype=float)
         if y.sum() == 0:
@@ -372,6 +394,15 @@ def plot_by_month(df: pd.DataFrame, label: str, out: str, order: list[str], frac
     ax.grid(which="minor", color="white", linewidth=1.5)
     ax.tick_params(which="minor", length=0)
     ax.set_ylim(len(cats) - 0.5, -1.4)
+    groups = [_group_of(c) for c in cats]  # separators and names of the category groups
+    start = 0
+    for k in range(1, len(cats) + 1):
+        if k == len(cats) or groups[k] != groups[start]:
+            if k < len(cats):
+                ax.axhline(k - 0.5, color="#333333", linewidth=1.2)
+            ax.text(len(months) - 0.3, (start + k - 1) / 2, groups[start], ha="left", va="center", fontsize=11,
+                    color="#333333", fontweight="bold")
+            start = k
     ax.set_xlabel("Month assembled (n = denominator)")
     cell = ("% of the month's denominator failing with that category" if fraction else
             "number of failed modules in that category")
