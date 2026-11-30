@@ -264,8 +264,9 @@ def plot_stage_vs_month(cur: pd.DataFrame, cat: str, ref: pd.Timestamp,
         return
     month = pd.to_datetime(sub.since, utc=True).dt.tz_localize(None).dt.to_period("M")
     months = pd.period_range(month.min(), ref.tz_localize(None).to_period("M"), freq="M")
-    stages = [st for st in STAGE_ORDER + POST_FC_ORDER if st in set(sub.stage)]
-    stages += sorted(set(sub.stage) - set(stages))
+    # Every flow stage before Final Cold, in pipeline order (empty rows included), so the
+    # all-cluster and per-cluster heatmaps have the same rows; other stages found appended.
+    stages = list(STAGE_ORDER) + sorted(set(sub.stage) - set(STAGE_ORDER))
     m = pd.crosstab(sub.stage, month).reindex(index=stages, columns=months, fill_value=0)
     data = m.to_numpy(dtype=float)
 
