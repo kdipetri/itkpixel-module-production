@@ -4,7 +4,8 @@ A module "fails" when it is in the yield denominator and not GRADING.GRADE.loada
 (stuck modules count as failed). Failure reasons come from the same merged group-failure
 blob and categories as analyze_quad_yield.py (FAILURE_PRIORITY in itkprod.grading).
 
-Website grid (all clusters: no suffix; per cluster: _<CLUSTER>, e.g. _UK; CERN_JAPAN separate):
+Website grid, 3 rows x 2 (all clusters: no suffix; per cluster: _<CLUSTER>, e.g. _UK; CERN_JAPAN separate):
+  row 1: pareto | cuts;  row 2: by_month_count | by_month;  row 3: trend_count | trend
   TL yield_drivers_pareto[_C].png   yield loss by failure category (each module once: highest-priority failing test), with
                                     cumulative share of the loss
   TR yield_drivers_trend[_C].png    failure rate per category by assembly quarter
@@ -280,33 +281,42 @@ def plot_pareto(df: pd.DataFrame, label: str, out: str, colors: dict[str, str]) 
           stamp=True)
 
 
-def plot_trend(df: pd.DataFrame, label: str, out: str, order: list[str], colors: dict[str, str]) -> None:
+def plot_trend(df: pd.DataFrame, label: str, out: str, order: list[str], colors: dict[str, str],
+               fraction: bool = True) -> None:
+    """Stacked failed modules by category and assembly quarter: % of the quarter's denominator
+    (fraction=True) or number of modules."""
     q = df["_init"].dt.tz_localize(None).dt.to_period("Q")
     sizes = q.value_counts().sort_index()
     quarters = [p for p in sizes.index if sizes[p] >= MIN_QUARTER_N]
     if not quarters:
-        return _placeholder(out, f"{label} — failure rate by category and assembly quarter",
+        return _placeholder(out, f"{label} — failed modules by category and assembly quarter",
                             f"Fewer than {MIN_QUARTER_N} modules per quarter")
     sns.set_theme(style="whitegrid", context="talk")
     fig, ax = plt.subplots(figsize=FIGSIZE, constrained_layout=True)
-    ax.set_title(f"{label} — failure rate by category and assembly quarter", fontsize=21, pad=12)
+    what = "failure rate" if fraction else "failed modules"
+    ax.set_title(f"{label} — {what} by category and assembly quarter", fontsize=21, pad=12)
     x = np.arange(len(quarters))
     bottom = np.zeros(len(quarters))
     for cat in order:
-        y = np.array([100 * ((q == p) & (df["_cat"] == cat)).sum() / sizes[p] for p in quarters])
+        y = np.array([((q == p) & (df["_cat"] == cat)).sum() * (100 / sizes[p] if fraction else 1)
+                      for p in quarters], dtype=float)
         if y.sum() == 0:
             continue
         ax.bar(x, y, bottom=bottom, color=colors[cat], width=0.75, edgecolor="white", linewidth=0.5,
                label=cat, zorder=2)
         bottom += y
     for xi, tot in zip(x, bottom):
-        ax.text(xi, tot, f"{tot:.0f}%", ha="center", va="bottom", fontsize=12)
+        ax.text(xi, tot, f"{tot:.0f}%" if fraction else f"{int(tot)}", ha="center", va="bottom", fontsize=12)
     ax.set_xticks(x)
     ax.set_xticklabels([f"{p.year} Q{p.quarter}\n(n={sizes[p]})" for p in quarters], fontsize=12)
     ax.set_xlabel("Quarter of assembly")
-    ax.set_ylabel("Failed modules (% of denominator)")
-    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0f}%"))
-    ax.set_ylim(0, 100)
+    if fraction:
+        ax.set_ylabel("Failed modules (% of denominator)")
+        ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0f}%"))
+        ax.set_ylim(0, 100)
+    else:
+        ax.set_ylabel("Failed modules")
+        ax.set_ylim(0, max(bottom.max(), 1) * 1.12)
     ax.xaxis.grid(False)
     ax.text(0.99, 0.97, f"Data: {data_date_str()}", transform=ax.transAxes, ha="right", va="top",
             fontsize=11, color="gray")
@@ -319,9 +329,10 @@ def plot_trend(df: pd.DataFrame, label: str, out: str, order: list[str], colors:
 MIN_MONTH_N = 5
 
 
-def plot_by_month(df: pd.DataFrame, label: str, out: str, order: list[str]) -> None:
+def plot_by_month(df: pd.DataFrame, label: str, out: str, order: list[str], fraction: bool = True) -> None:
     """Heatmap: failure category (rows) x month assembled (first MODULE/INIT); cell = % of
-    that month's denominator failing with that category (each module counted once)."""
+    that month's denominator failing with that category (fraction=True) or the number of
+    failed modules (each module counted once)."""
     month = df["_init"].dt.tz_localize(None).dt.to_period("M")
     sizes = month.value_counts().sort_index()
     months = [p for p in sizes.index if sizes[p] >= MIN_MONTH_N]
@@ -329,12 +340,14 @@ def plot_by_month(df: pd.DataFrame, label: str, out: str, order: list[str]) -> N
         return _placeholder(out, f"{label} — failure rate by category and month assembled",
                             f"Fewer than {MIN_MONTH_N} modules per month")
     cats = [c for c in order if (df["_cat"] == c).any()]
-    m = np.array([[100 * ((month == p) & (df["_cat"] == c)).sum() / sizes[p] for p in months] for c in cats])
-    total = np.array([100 * ((month == p) & df["_cat"].notna()).sum() / sizes[p] for p in months])
+    scale = (lambda p: 100 / sizes[p]) if fraction else (lambda p: 1)
+    m = np.array([[((month == p) & (df["_cat"] == c)).sum() * scale(p) for p in months] for c in cats], dtype=float)
+    total = np.array([((month == p) & df["_cat"].notna()).sum() * scale(p) for p in months], dtype=float)
 
     sns.set_theme(style="white", context="talk")
     fig, ax = plt.subplots(figsize=FIGSIZE, constrained_layout=True)
-    ax.set_title(f"{label} — failure rate (%) by category and month assembled", fontsize=21, pad=12)
+    ax.set_title(f"{label} — " + ("failure rate (%)" if fraction else "failed modules") +
+                 " by category and month assembled", fontsize=21, pad=12)
     vmax = max(np.nanmax(m), 1)
     ax.imshow(np.where(m > 0, m, np.nan), aspect="auto", cmap="Reds", vmin=0, vmax=vmax)
     small = len(months) > 16
@@ -342,10 +355,12 @@ def plot_by_month(df: pd.DataFrame, label: str, out: str, order: list[str]) -> N
     for i in range(m.shape[0]):
         for j in range(m.shape[1]):
             if m[i, j] > 0:
-                ax.text(j, i, f"{m[i, j]:.0f}" if m[i, j] >= 0.5 else "<1", ha="center", va="center",
+                txt = (f"{m[i, j]:.0f}" if m[i, j] >= 0.5 else "<1") if fraction else f"{int(m[i, j])}"
+                ax.text(j, i, txt, ha="center", va="center",
                         fontsize=fs, color="white" if m[i, j] > 0.6 * vmax else "black")
     for j, t in enumerate(total):  # total failure rate per month
-        ax.text(j, -0.75, f"{t:.0f}", ha="center", va="bottom", fontsize=fs, color="#333333", fontweight="bold")
+        ax.text(j, -0.75, f"{t:.0f}" if fraction else f"{int(t)}", ha="center", va="bottom", fontsize=fs,
+                color="#333333", fontweight="bold")
     ax.text(-0.6, -0.75, "all:", ha="right", va="bottom", fontsize=10, color="#333333")
     ax.set_yticks(range(len(cats)))
     ax.set_yticklabels(cats, fontsize=12)
@@ -358,9 +373,10 @@ def plot_by_month(df: pd.DataFrame, label: str, out: str, order: list[str]) -> N
     ax.tick_params(which="minor", length=0)
     ax.set_ylim(len(cats) - 0.5, -1.4)
     ax.set_xlabel("Month assembled (n = denominator)")
-    _save(fig, out, DENOM_NOTE + " Cell = % of the month's denominator failing with that category (each module "
-          f"counted once); top row = all failures.\nMonths with ≥ {MIN_MONTH_N} modules. Recent months are mostly "
-          "modules that finished quickly.", stamp=True)
+    cell = ("% of the month's denominator failing with that category" if fraction else
+            "number of failed modules in that category")
+    _save(fig, out, DENOM_NOTE + f" Cell = {cell} (each module counted once); top row = all failures.\n"
+          f"Months with ≥ {MIN_MONTH_N} modules. Recent months are mostly modules that finished quickly.", stamp=True)
 
 
 def plot_cuts(df: pd.DataFrame, label: str, out: str) -> None:
@@ -398,7 +414,9 @@ def plot_cuts(df: pd.DataFrame, label: str, out: str) -> None:
 def make_all(df: pd.DataFrame, label: str, suffix: str, order: list[str], colors: dict[str, str]) -> None:
     plot_pareto(df, label, f"yield_drivers_pareto{suffix}.png", colors)
     plot_trend(df, label, f"yield_drivers_trend{suffix}.png", order, colors)
+    plot_trend(df, label, f"yield_drivers_trend_count{suffix}.png", order, colors, fraction=False)
     plot_by_month(df, label, f"yield_drivers_by_month{suffix}.png", order)
+    plot_by_month(df, label, f"yield_drivers_by_month_count{suffix}.png", order, fraction=False)
     plot_cuts(df, label, f"yield_drivers_cuts{suffix}.png")
 
 

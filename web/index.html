@@ -1181,77 +1181,96 @@
 
   <!-- Breakdown: failure categories and bad flags -->
   <div id="yield-breakdown" class="hidden">
-  <!-- 2x2: yield-loss Pareto | failure rate by category and assembly quarter
-       by bare module batch (all) / assembly site (cluster) | cuts blocking modules -->
+  <!-- 3x2: Pareto | cuts;  heatmap count | rate (category x month assembled);  stacked count | rate (by quarter) -->
 
   <div id="breakdown-all" class="overview-grid">
     <div class="panel"><img src="plots/yield_drivers_pareto.png" alt="Yield loss by failure category — all clusters"></div>
-    <div class="panel"><img src="plots/yield_drivers_trend.png" alt="Failure rate by category and assembly quarter — all clusters"></div>
-    <div class="panel"><img src="plots/yield_drivers_by_month.png" alt="Failure rate by category and month assembled — all clusters"></div>
     <div class="panel"><img src="plots/yield_drivers_cuts.png" alt="Cuts most often blocking modules — all clusters"></div>
+    <div class="panel"><img src="plots/yield_drivers_by_month_count.png" alt="Failed modules by category and month assembled — all clusters"></div>
+    <div class="panel"><img src="plots/yield_drivers_by_month.png" alt="Failure rate by category and month assembled — all clusters"></div>
+    <div class="panel"><img src="plots/yield_drivers_trend_count.png" alt="Failed modules by category and assembly quarter — all clusters"></div>
+    <div class="panel"><img src="plots/yield_drivers_trend.png" alt="Failure rate by category and assembly quarter — all clusters"></div>
   </div>
 
   <div id="breakdown-summary-PIXEL_MODULE_JAPAN" class="overview-grid hidden">
     <div class="panel"><img src="plots/yield_drivers_pareto_Japan.png" alt="Yield loss by failure category — Japan"></div>
-    <div class="panel"><img src="plots/yield_drivers_trend_Japan.png" alt="Failure rate by category and assembly quarter — Japan"></div>
-    <div class="panel"><img src="plots/yield_drivers_by_month_Japan.png" alt="Failure rate by category and month assembled — Japan"></div>
     <div class="panel"><img src="plots/yield_drivers_cuts_Japan.png" alt="Cuts most often blocking modules — Japan"></div>
+    <div class="panel"><img src="plots/yield_drivers_by_month_count_Japan.png" alt="Failed modules by category and month assembled — Japan"></div>
+    <div class="panel"><img src="plots/yield_drivers_by_month_Japan.png" alt="Failure rate by category and month assembled — Japan"></div>
+    <div class="panel"><img src="plots/yield_drivers_trend_count_Japan.png" alt="Failed modules by category and assembly quarter — Japan"></div>
+    <div class="panel"><img src="plots/yield_drivers_trend_Japan.png" alt="Failure rate by category and assembly quarter — Japan"></div>
   </div>
 
   <div id="breakdown-summary-PIXEL_MODULE_CERN_JAPAN" class="overview-grid hidden">
     <div class="panel"><img src="plots/yield_drivers_pareto_CERN_JAPAN.png" alt="Yield loss by failure category — Japan-CERN"></div>
-    <div class="panel"><img src="plots/yield_drivers_trend_CERN_JAPAN.png" alt="Failure rate by category and assembly quarter — Japan-CERN"></div>
-    <div class="panel"><img src="plots/yield_drivers_by_month_CERN_JAPAN.png" alt="Failure rate by category and month assembled — Japan-CERN"></div>
     <div class="panel"><img src="plots/yield_drivers_cuts_CERN_JAPAN.png" alt="Cuts most often blocking modules — Japan-CERN"></div>
+    <div class="panel"><img src="plots/yield_drivers_by_month_count_CERN_JAPAN.png" alt="Failed modules by category and month assembled — Japan-CERN"></div>
+    <div class="panel"><img src="plots/yield_drivers_by_month_CERN_JAPAN.png" alt="Failure rate by category and month assembled — Japan-CERN"></div>
+    <div class="panel"><img src="plots/yield_drivers_trend_count_CERN_JAPAN.png" alt="Failed modules by category and assembly quarter — Japan-CERN"></div>
+    <div class="panel"><img src="plots/yield_drivers_trend_CERN_JAPAN.png" alt="Failure rate by category and assembly quarter — Japan-CERN"></div>
   </div>
 
   <div id="breakdown-summary-PIXEL_MODULE_FRANCE" class="overview-grid hidden">
     <div class="panel"><img src="plots/yield_drivers_pareto_France.png" alt="Yield loss by failure category — France"></div>
-    <div class="panel"><img src="plots/yield_drivers_trend_France.png" alt="Failure rate by category and assembly quarter — France"></div>
-    <div class="panel"><img src="plots/yield_drivers_by_month_France.png" alt="Failure rate by category and month assembled — France"></div>
     <div class="panel"><img src="plots/yield_drivers_cuts_France.png" alt="Cuts most often blocking modules — France"></div>
+    <div class="panel"><img src="plots/yield_drivers_by_month_count_France.png" alt="Failed modules by category and month assembled — France"></div>
+    <div class="panel"><img src="plots/yield_drivers_by_month_France.png" alt="Failure rate by category and month assembled — France"></div>
+    <div class="panel"><img src="plots/yield_drivers_trend_count_France.png" alt="Failed modules by category and assembly quarter — France"></div>
+    <div class="panel"><img src="plots/yield_drivers_trend_France.png" alt="Failure rate by category and assembly quarter — France"></div>
   </div>
 
   <div id="breakdown-summary-PIXEL_MODULE_GERMANY_BMBF" class="overview-grid hidden">
     <div class="panel"><img src="plots/yield_drivers_pareto_Germany_BMBF.png" alt="Yield loss by failure category — Germany BMBF"></div>
-    <div class="panel"><img src="plots/yield_drivers_trend_Germany_BMBF.png" alt="Failure rate by category and assembly quarter — Germany BMBF"></div>
-    <div class="panel"><img src="plots/yield_drivers_by_month_Germany_BMBF.png" alt="Failure rate by category and month assembled — Germany BMBF"></div>
     <div class="panel"><img src="plots/yield_drivers_cuts_Germany_BMBF.png" alt="Cuts most often blocking modules — Germany BMBF"></div>
+    <div class="panel"><img src="plots/yield_drivers_by_month_count_Germany_BMBF.png" alt="Failed modules by category and month assembled — Germany BMBF"></div>
+    <div class="panel"><img src="plots/yield_drivers_by_month_Germany_BMBF.png" alt="Failure rate by category and month assembled — Germany BMBF"></div>
+    <div class="panel"><img src="plots/yield_drivers_trend_count_Germany_BMBF.png" alt="Failed modules by category and assembly quarter — Germany BMBF"></div>
+    <div class="panel"><img src="plots/yield_drivers_trend_Germany_BMBF.png" alt="Failure rate by category and assembly quarter — Germany BMBF"></div>
   </div>
 
   <div id="breakdown-summary-PIXEL_MODULE_GERMANY_MPI" class="overview-grid hidden">
     <div class="panel"><img src="plots/yield_drivers_pareto_Germany_MPI.png" alt="Yield loss by failure category — Germany MPI"></div>
-    <div class="panel"><img src="plots/yield_drivers_trend_Germany_MPI.png" alt="Failure rate by category and assembly quarter — Germany MPI"></div>
-    <div class="panel"><img src="plots/yield_drivers_by_month_Germany_MPI.png" alt="Failure rate by category and month assembled — Germany MPI"></div>
     <div class="panel"><img src="plots/yield_drivers_cuts_Germany_MPI.png" alt="Cuts most often blocking modules — Germany MPI"></div>
+    <div class="panel"><img src="plots/yield_drivers_by_month_count_Germany_MPI.png" alt="Failed modules by category and month assembled — Germany MPI"></div>
+    <div class="panel"><img src="plots/yield_drivers_by_month_Germany_MPI.png" alt="Failure rate by category and month assembled — Germany MPI"></div>
+    <div class="panel"><img src="plots/yield_drivers_trend_count_Germany_MPI.png" alt="Failed modules by category and assembly quarter — Germany MPI"></div>
+    <div class="panel"><img src="plots/yield_drivers_trend_Germany_MPI.png" alt="Failure rate by category and assembly quarter — Germany MPI"></div>
   </div>
 
   <div id="breakdown-summary-PIXEL_MODULE_UK" class="overview-grid hidden">
     <div class="panel"><img src="plots/yield_drivers_pareto_UK.png" alt="Yield loss by failure category — UK"></div>
-    <div class="panel"><img src="plots/yield_drivers_trend_UK.png" alt="Failure rate by category and assembly quarter — UK"></div>
-    <div class="panel"><img src="plots/yield_drivers_by_month_UK.png" alt="Failure rate by category and month assembled — UK"></div>
     <div class="panel"><img src="plots/yield_drivers_cuts_UK.png" alt="Cuts most often blocking modules — UK"></div>
+    <div class="panel"><img src="plots/yield_drivers_by_month_count_UK.png" alt="Failed modules by category and month assembled — UK"></div>
+    <div class="panel"><img src="plots/yield_drivers_by_month_UK.png" alt="Failure rate by category and month assembled — UK"></div>
+    <div class="panel"><img src="plots/yield_drivers_trend_count_UK.png" alt="Failed modules by category and assembly quarter — UK"></div>
+    <div class="panel"><img src="plots/yield_drivers_trend_UK.png" alt="Failure rate by category and assembly quarter — UK"></div>
   </div>
 
   <div id="breakdown-summary-PIXEL_MODULE_USA" class="overview-grid hidden">
     <div class="panel"><img src="plots/yield_drivers_pareto_USA.png" alt="Yield loss by failure category — USA"></div>
-    <div class="panel"><img src="plots/yield_drivers_trend_USA.png" alt="Failure rate by category and assembly quarter — USA"></div>
-    <div class="panel"><img src="plots/yield_drivers_by_month_USA.png" alt="Failure rate by category and month assembled — USA"></div>
     <div class="panel"><img src="plots/yield_drivers_cuts_USA.png" alt="Cuts most often blocking modules — USA"></div>
+    <div class="panel"><img src="plots/yield_drivers_by_month_count_USA.png" alt="Failed modules by category and month assembled — USA"></div>
+    <div class="panel"><img src="plots/yield_drivers_by_month_USA.png" alt="Failure rate by category and month assembled — USA"></div>
+    <div class="panel"><img src="plots/yield_drivers_trend_count_USA.png" alt="Failed modules by category and assembly quarter — USA"></div>
+    <div class="panel"><img src="plots/yield_drivers_trend_USA.png" alt="Failure rate by category and assembly quarter — USA"></div>
   </div>
 
   <div id="breakdown-summary-PIXEL_MODULE_ITALY" class="overview-grid hidden">
     <div class="panel"><img src="plots/yield_drivers_pareto_Italy.png" alt="Yield loss by failure category — Italy"></div>
-    <div class="panel"><img src="plots/yield_drivers_trend_Italy.png" alt="Failure rate by category and assembly quarter — Italy"></div>
-    <div class="panel"><img src="plots/yield_drivers_by_month_Italy.png" alt="Failure rate by category and month assembled — Italy"></div>
     <div class="panel"><img src="plots/yield_drivers_cuts_Italy.png" alt="Cuts most often blocking modules — Italy"></div>
+    <div class="panel"><img src="plots/yield_drivers_by_month_count_Italy.png" alt="Failed modules by category and month assembled — Italy"></div>
+    <div class="panel"><img src="plots/yield_drivers_by_month_Italy.png" alt="Failure rate by category and month assembled — Italy"></div>
+    <div class="panel"><img src="plots/yield_drivers_trend_count_Italy.png" alt="Failed modules by category and assembly quarter — Italy"></div>
+    <div class="panel"><img src="plots/yield_drivers_trend_Italy.png" alt="Failure rate by category and assembly quarter — Italy"></div>
   </div>
 
   <div id="breakdown-summary-PIXEL_MODULE_CERN" class="overview-grid hidden">
     <div class="panel"><img src="plots/yield_drivers_pareto_CERN.png" alt="Yield loss by failure category — CERN"></div>
-    <div class="panel"><img src="plots/yield_drivers_trend_CERN.png" alt="Failure rate by category and assembly quarter — CERN"></div>
-    <div class="panel"><img src="plots/yield_drivers_by_month_CERN.png" alt="Failure rate by category and month assembled — CERN"></div>
     <div class="panel"><img src="plots/yield_drivers_cuts_CERN.png" alt="Cuts most often blocking modules — CERN"></div>
+    <div class="panel"><img src="plots/yield_drivers_by_month_count_CERN.png" alt="Failed modules by category and month assembled — CERN"></div>
+    <div class="panel"><img src="plots/yield_drivers_by_month_CERN.png" alt="Failure rate by category and month assembled — CERN"></div>
+    <div class="panel"><img src="plots/yield_drivers_trend_count_CERN.png" alt="Failed modules by category and assembly quarter — CERN"></div>
+    <div class="panel"><img src="plots/yield_drivers_trend_CERN.png" alt="Failure rate by category and assembly quarter — CERN"></div>
   </div>
 
   </div><!-- end yield-breakdown -->
