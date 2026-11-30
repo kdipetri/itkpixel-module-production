@@ -1,5 +1,5 @@
 {
-  "_source": "ITk pixel module production sheet 1Dxv-c7Q5BHpNqP0bKUkgQa0at1Y9v-lfa0lowZeaupQ, cluster tabs ('ETA mod. to install / w/ spares / w/ yield'), read 2026-11-09. Japan = OEC + OB (in kind); CERN-Japan = the CERN/Jp tab. deliver = installed + spares; build = deliver with yield.",
+  "_source": "ITk pixel module production sheet 1Dxv-c7Q5BHpNqP0bKUkgQa0at1Y9v-lfa0lowZeaupQ: cluster tabs read 2026-11-09, checked against the module-numbers tab (gid 1616078097) on 2026-11-29. Japan = OEC + OB (in kind); CERN-Japan = the CERN/Jp tab; Italy = OEC + IS quads (triplets under TRIPLET_RING0P5). deliver = installed + spares; build = deliver with yield. _totals include the sheet's 'Unassigned' (75/82/110 thick quads).",
   "PIXEL_MODULE_UK": {
     "install": 1195,
     "deliver": 1273,
@@ -75,5 +75,48 @@
     "install": 110,
     "deliver": 121,
     "build": 161
+  },
+  "TRIPLET_RING0": {
+    "install": 180,
+    "deliver": 191,
+    "build": 265,
+    "parts": {},
+    "_note": "Norway"
+  },
+  "TRIPLET_RING0P5": {
+    "install": 120,
+    "deliver": 131,
+    "build": 182,
+    "parts": {},
+    "_note": "Italy IS-triplet"
+  },
+  "TRIPLET_STAVE": {
+    "install": 96,
+    "deliver": 105,
+    "build": 150,
+    "parts": {},
+    "_note": "Spain"
+  },
+  "_totals": {
+    "quads": {
+      "install": 7976,
+      "deliver": 8936,
+      "build": 11930
+    },
+    "thick": {
+      "install": 7736,
+      "deliver": 8669,
+      "build": 11559
+    },
+    "thin": {
+      "install": 240,
+      "deliver": 267,
+      "build": 371
+    },
+    "triplets": {
+      "install": 396,
+      "deliver": 427,
+      "build": 597
+    }
   }
 }

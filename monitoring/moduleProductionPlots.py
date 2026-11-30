@@ -21,6 +21,7 @@ from plot_duration import (
     create_stage_duration_histograms,
     create_stage_duration_summary,
 )
+from itkprod.clusters import target_lines
 from itkprod.grading import loadable_dates
 from plot_throughput import (
     set_loadable_dates,
@@ -75,10 +76,8 @@ CLUSTERS = [
 THICKNESS_LABELS = {'thin': 'Thin Quads (100 µm)', 'thick': 'Thick Quads (150 µm)'}
 THICKNESS_SPLIT_CLUSTERS = ["PIXEL_MODULE_USA"]
 # All-cluster production targets drawn on the thin/thick cumulative plots
-THICKNESS_TARGETS = {
-    'thick': [(11600, 'to build'), (8669, 'to deliver'), (7736, 'to install')],
-    'thin':  [(371, 'to build'), (267, 'to deliver'), (240, 'to install')],
-}
+# Production targets (to build / deliver / install) come from metadata/module_targets.json
+# (production plan sheet) via itkprod.clusters.target_lines.
 THICKNESS_YMAX = {'thin': 400}
 THICKNESS_XMIN = {'thin': '2026-05-01'}
 
@@ -231,7 +230,8 @@ def main():
     set_loadable_dates(loadable_dates())  # black "Loadable v1.0.0" line in the cumulative pipelines
 
     create_monthly_production(quad_df, f"{PLOTS}/monthly_modules.png", cluster="All Clusters — Quads", data_date=data_date)
-    create_cumulative_all_clusters(quad_df, bm_df, flex_df, str(PLOTS), data_date=data_date, label="All Clusters — Quads")
+    create_cumulative_all_clusters(quad_df, bm_df, flex_df, str(PLOTS), data_date=data_date, label="All Clusters — Quads",
+                                   targets=target_lines("quads"))
 
     for thickness, (t_quad_df, t_bm_df, t_flex_df) in split_quads_by_thickness(quad_df, bm_df, flex_df).items():
         label = THICKNESS_LABELS[thickness]
@@ -239,7 +239,7 @@ def main():
                                   cluster=f"All Clusters — {label}", data_date=data_date)
         create_cumulative_all_clusters(t_quad_df, t_bm_df, t_flex_df, str(PLOTS), data_date=data_date,
                                        label=f"All Clusters — {label}", suffix=f"_{thickness}",
-                                       targets=THICKNESS_TARGETS[thickness],
+                                       targets=target_lines(thickness),
                                        ymax=THICKNESS_YMAX.get(thickness),
                                        xmin=THICKNESS_XMIN.get(thickness))
         for cluster in THICKNESS_SPLIT_CLUSTERS:
@@ -248,6 +248,7 @@ def main():
                                       f"{PLOTS}/monthly_modules_{cluster}_{thickness}.png",
                                       cluster=name, data_date=data_date)
             create_cumulative_pipeline_plot(t_quad_df, t_bm_df, t_flex_df, cluster, str(PLOTS), data_date=data_date,
+                                            targets=target_lines(cluster, thickness),
                                             label=name, suffix=f"_{thickness}")
 
     for cluster in CLUSTERS:
@@ -255,7 +256,8 @@ def main():
         df_cluster = quad_df[quad_df['MODULE.cluster_code'] == cluster]
         create_monthly_production(df_cluster, f"{PLOTS}/monthly_modules_{cluster}.png", cluster=cluster, data_date=data_date)
         create_weekly_throughput(df_cluster, f"{PLOTS}/weekly_modules_{cluster}.png", cluster=cluster, data_date=data_date)
-        create_cumulative_pipeline_plot(quad_df, bm_df, flex_df, cluster, str(PLOTS), data_date=data_date)
+        create_cumulative_pipeline_plot(quad_df, bm_df, flex_df, cluster, str(PLOTS), data_date=data_date,
+                                        targets=target_lines(cluster))
         create_monthly_by_site(df_cluster, str(PLOTS), cluster=cluster, data_date=data_date)
         create_cumulative_by_site(df_cluster, str(PLOTS), cluster=cluster, data_date=data_date)
 
@@ -306,14 +308,16 @@ def main():
     triplet_df['MODULE.cluster_code'] = triplet_df['MODULE.type_code'].map(TRIPLET_TYPE_TO_CLUSTER)
 
     create_triplet_monthly_production(triplet_df, f"{PLOTS}/triplets/monthly_modules.png", data_date=data_date)
-    create_triplet_cumulative_all_clusters(triplet_df, triplet_bm_df, triplet_flex_df, f"{PLOTS}/triplets", data_date=data_date)
+    create_triplet_cumulative_all_clusters(triplet_df, triplet_bm_df, triplet_flex_df, f"{PLOTS}/triplets", data_date=data_date,
+                                           targets=target_lines("triplets"))
 
     for cluster in TRIPLET_CLUSTERS:
         print(cluster)
         df_cluster = triplet_df[triplet_df['MODULE.cluster_code'] == cluster]
         create_triplet_monthly_production(df_cluster, f"{PLOTS}/triplets/monthly_modules_{cluster}.png", cluster=cluster, data_date=data_date)
         create_weekly_throughput(df_cluster, f"{PLOTS}/triplets/weekly_modules_{cluster}.png", cluster=cluster, data_date=data_date)
-        create_triplet_cumulative_pipeline_plot(triplet_df, triplet_bm_df, triplet_flex_df, cluster, f"{PLOTS}/triplets", data_date=data_date)
+        create_triplet_cumulative_pipeline_plot(triplet_df, triplet_bm_df, triplet_flex_df, cluster, f"{PLOTS}/triplets",
+                                                data_date=data_date, targets=target_lines(cluster))
         create_monthly_by_site(df_cluster, f"{PLOTS}/triplets", cluster=cluster, data_date=data_date, site_stages=_TRIPLET_SITE_STAGES)
         create_cumulative_by_site(df_cluster, f"{PLOTS}/triplets", cluster=cluster, data_date=data_date, site_stages=_TRIPLET_SITE_STAGES)
 

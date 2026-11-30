@@ -117,7 +117,21 @@ def apply_cern_japan_cluster(module_df, bm_df):
 
 # ── Per-cluster module targets (metadata/module_targets.json) ────────────────
 
-def load_module_targets(level="build"):
-    """{cluster_code: n} for level in {'install', 'deliver', 'build'} (build = deliver with yield)."""
+def load_module_targets(level="build", prefix="PIXEL_MODULE_"):
+    """{cluster_code: n} for level in {'install', 'deliver', 'build'} (build = deliver with yield).
+    Quad clusters by default; prefix='TRIPLET_' for the triplet clusters."""
     return {k: v[level] for k, v in load_json(METADATA / "module_targets.json").items()
-            if not k.startswith("_")}
+            if k.startswith(prefix)}
+
+
+def target_lines(key, part=None):
+    """[(build, 'to build'), (deliver, 'to deliver'), (install, 'to install')] for a cluster code,
+    a total ('quads', 'thick', 'thin', 'triplets'), or a cluster's part (e.g. USA 'thin');
+    None if not in metadata/module_targets.json."""
+    data = load_json(METADATA / "module_targets.json")
+    t = data.get("_totals", {}).get(key) or data.get(key)
+    if t is not None and part is not None:
+        t = t.get("parts", {}).get(part)
+    if not t:
+        return None
+    return [(t["build"], "to build"), (t["deliver"], "to deliver"), (t["install"], "to install")]

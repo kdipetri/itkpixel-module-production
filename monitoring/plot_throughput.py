@@ -59,7 +59,8 @@ def _legend_with_counts(ax, counts, reverse=False, **kwargs):
     blank = [plt.Line2D([], [], linestyle='none') for _ in texts]
     kwargs.setdefault('columnspacing', -1.0)
     legend = ax.legend(handles + blank, names + texts, ncol=2, frameon=True, **kwargs)
-    legend.get_frame().set(facecolor='white', edgecolor='none', alpha=0.9)
+    legend.get_frame().set(facecolor='white', edgecolor='none', alpha=1.0)  # opaque: target lines pass behind
+    legend.set_zorder(5)
     return legend
 
 
@@ -222,7 +223,7 @@ def _plot_targets(ax, targets):
 
 
 def create_cumulative_pipeline_plot(module_df, bm_df, flex_df, cluster, base_path, data_date=None,
-                                    label=None, suffix=''):
+                                    label=None, suffix='', targets=None):
     fig, ax = plt.subplots(figsize=(8, 5))
     _plot_cumulative_pipeline(
         ax,
@@ -230,6 +231,8 @@ def create_cumulative_pipeline_plot(module_df, bm_df, flex_df, cluster, base_pat
         bm_df[bm_df['BARE_MODULE.cluster_code'] == cluster],
         flex_df[flex_df['PCB.cluster_code'] == cluster],
     )
+    if targets:
+        _plot_targets(ax, targets)
     ax.text(0.05, 1.02, label or cluster.replace('PIXEL_MODULE_', ''), transform=ax.transAxes, fontsize=16)
     fig.tight_layout()
     add_data_timestamp(fig, data_date)
@@ -436,11 +439,14 @@ def _plot_cumulative_triplet_pipeline(ax, module_df, bm_df, flex_df):
         ax.plot(weekly.index, weekly.values, label=label, color=color, linestyle=ls, linewidth=2)
     ax.set_xlabel('Week')
     ax.set_ylabel('# Modules')
-    ax.legend(fontsize=11, loc='upper left')
+    leg = ax.legend(fontsize=11, loc='upper left', frameon=True)
+    leg.get_frame().set(facecolor='white', edgecolor='none', alpha=1.0)  # opaque: target lines pass behind
+    leg.set_zorder(5)
     ax.tick_params(axis='x', rotation=45)
 
 
-def create_triplet_cumulative_pipeline_plot(module_df, bm_df, flex_df, cluster, base_path, data_date=None):
+def create_triplet_cumulative_pipeline_plot(module_df, bm_df, flex_df, cluster, base_path, data_date=None,
+                                            targets=None):
     fig, ax = plt.subplots(figsize=(8, 5))
     _plot_cumulative_triplet_pipeline(
         ax,
@@ -448,6 +454,8 @@ def create_triplet_cumulative_pipeline_plot(module_df, bm_df, flex_df, cluster, 
         bm_df[bm_df['BARE_MODULE.cluster_code'] == cluster],
         flex_df[flex_df['PCB.cluster_code'] == cluster],
     )
+    if targets:
+        _plot_targets(ax, targets)
     label = cluster.replace('TRIPLET_', 'Triplet ').replace('RING0P5', 'R0.5').replace('RING0', 'R0').replace('STAVE', 'L0 Stave')
     ax.text(0.05, 1.02, label, transform=ax.transAxes, fontsize=16)
     fig.tight_layout()
@@ -456,9 +464,11 @@ def create_triplet_cumulative_pipeline_plot(module_df, bm_df, flex_df, cluster, 
     plt.close(fig)
 
 
-def create_triplet_cumulative_all_clusters(module_df, bm_df, flex_df, base_path, data_date=None):
+def create_triplet_cumulative_all_clusters(module_df, bm_df, flex_df, base_path, data_date=None, targets=None):
     fig, ax = plt.subplots(figsize=(8, 5))
     _plot_cumulative_triplet_pipeline(ax, module_df, bm_df, flex_df)
+    if targets:
+        _plot_targets(ax, targets)
     ax.text(0.05, 1.02, 'All Triplets', transform=ax.transAxes, fontsize=16)
     fig.tight_layout()
     add_data_timestamp(fig, data_date)
