@@ -178,6 +178,14 @@ def build_yield_by_batch_fig(title: str, tbl: pd.DataFrame, width_scale: float =
         rotation=90,
         categories=CATEGORIES,
     )
+    if len(tbl) > 25:  # many batches (all clusters) in the standard figure size: smaller labels
+        for a in fig.axes:
+            a.tick_params(axis="x", labelsize=max(7, int(560 / len(tbl))))
+            for t in a.texts:  # per-bar "% completed" labels: small and vertical so they don't overlap
+                if t.get_text().strip().endswith("%") and t.get_text().strip()[:-1].isdigit():
+                    t.set_fontsize(7)
+                    t.set_rotation(90)
+                    t.set_verticalalignment("bottom")
     return fig
 
 
@@ -194,7 +202,7 @@ def plot_yield_by_batch_all_clusters(denom: pd.DataFrame, all_quads: pd.DataFram
     tbl = build_batch_table(denom, all_quads)
     if tbl is None:
         return
-    fig = build_yield_by_batch_fig(ALL_TITLE, tbl, width_scale=2.0)
+    fig = build_yield_by_batch_fig(ALL_TITLE, tbl)  # same size as the other plots of the grid
     out = f"{PLOTS}/quad_yield_by_batch_all_clusters.png"
     fig.savefig(out, dpi=150, bbox_inches="tight")
     plt.close(fig)
