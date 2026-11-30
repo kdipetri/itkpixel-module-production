@@ -229,7 +229,7 @@ All plots go to `web/plots/`. Per-cluster plots use suffix `_PIXEL_MODULE_<CLUST
 | File pattern | Function | Notes |
 |---|---|---|
 | `monthly_modules[_CLUSTER].png` | `create_monthly_production` | Bar chart, stages as colors in `STAGE_COLORS` |
-| `cumulative_pipeline[_CLUSTER].png` | `_plot_cumulative_pipeline` / `create_cumulative_all_clusters` | Line chart; BM/Flex dotted |
+| `cumulative_pipeline[_CLUSTER].png` | `_plot_cumulative_pipeline` / `create_cumulative_all_clusters` | Line chart; BM/Flex dotted; solid black = Loadable v1.0.0 (`itkprod.grading.loadable_dates` from `data/graded_v1.0.0.parquet`, dated by Final Cold → FC sign-off → COMPLETE; omitted if that parquet is missing) |
 | `monthly_modules[_PIXEL_MODULE_USA]_{thin,thick}.png`, `cumulative_pipeline[_PIXEL_MODULE_USA]_{thin,thick}.png` | same functions, inputs from `split_quads_by_thickness()` | Thin = L1 quads (100 µm, `L1_QUAD_MODULE` / L1 sensor tile / PCB design v5, USA only); thick = outer-system quads |
 | `graveyard_bad_flags_by_month.png` | `plot_flags.create_graveyard_flags_by_month` | GRAVEYARD quads: BAD flag category × assembly month (`MODULE.cts`); categories in `BAD_FLAG_CATEGORIES` match the dashboard's "BAD Flags for GRAVEYARD Modules" plot |
 | `graveyard_bad_flags_cumulative[_fraction].png` | `plot_flags.create_graveyard_flags_cumulative` | Cumulative GRAVEYARD quads per flag category vs. `MODULE.cts`, black = total; `_fraction` divides by all quads created up to each date |

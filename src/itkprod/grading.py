@@ -180,6 +180,30 @@ V100_COL = f"GRADING.GRADE.{V100_CAT}"
 V100_STYLE: tuple[str, str, str, str] = (V100_CAT, "#bdbdbd", "#757575", "Loadable v1.0.0")
 
 
+def loadable_dates(parquet: str = V100_PARQUET) -> pd.Series:
+    """Serial number -> date each loadable module (LOADABLE_COL in `parquet`) became loadable:
+    its Final Cold E_SUMMARY date, else the latest MODULE/FINAL_COLD sign-off, else the latest
+    move to MODULE/COMPLETE (same dating as the cumulative yield plots). Empty if the parquet
+    is missing."""
+    if not Path(parquet).exists():
+        return pd.Series(dtype="datetime64[ns, UTC]")
+    df = pd.read_parquet(parquet, columns=["MODULE.serialNumber", LOADABLE_COL, FC_DATE_COL, "MODULE.stages"])
+    df = df[df[LOADABLE_COL].fillna(False).astype(bool)]
+
+    def _latest(stages, suffix):
+        try:
+            return max((pd.to_datetime(e["dateTime"], utc=True) for e in stages
+                        if str(e.get("code", "")).endswith(suffix)), default=pd.NaT)
+        except TypeError:
+            return pd.NaT
+
+    date = pd.to_datetime(df[FC_DATE_COL], utc=True, errors="coerce")
+    for suffix in ("/FINAL_COLD", "/COMPLETE"):
+        missing = date.isna()
+        date[missing] = df.loc[missing, "MODULE.stages"].apply(lambda st, s=suffix: _latest(st, s))
+    return pd.Series(date.to_numpy(), index=df["MODULE.serialNumber"].to_numpy()).dropna()
+
+
 def add_v100_loadable(*frames: pd.DataFrame, parquet: str = V100_PARQUET) -> bool:
     """Add V100_COL (bool) in place to each frame, matched on serial number.
 

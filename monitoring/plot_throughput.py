@@ -135,6 +135,17 @@ def _flex_last_stage(stages):
     return None
 
 
+# Serial number -> date the module became Loadable (module-grading v1.0.0), set by
+# moduleProductionPlots via set_loadable_dates(); drawn as a solid black line when set.
+LOADABLE_DATES = None
+LOADABLE_LABEL = 'Loadable v1.0.0'
+
+
+def set_loadable_dates(dates):
+    global LOADABLE_DATES
+    LOADABLE_DATES = dates if dates is not None and len(dates) else None
+
+
 def _plot_cumulative_pipeline(ax, module_df, bm_df, flex_df):
     flex_last = flex_df['PCB.stages'].apply(_flex_last_stage)
     flex_df = flex_df[~flex_last.isin({'UNHAPPY', 'PCB/GRAVEYARD'})]
@@ -170,6 +181,10 @@ def _plot_cumulative_pipeline(ax, module_df, bm_df, flex_df):
             utc=True), STAGE_COLORS['MODULE/PARYLENE_UNMASKING'], '-'),
         ('Final Cold',        pd.to_datetime(module_df['MODULE.stages'].apply(get_earliest_stage_timestamp, stage_name='MODULE/FINAL_COLD').dropna(),         utc=True), STAGE_COLORS['MODULE/FINAL_COLD'],         '-'),
     ]
+    if LOADABLE_DATES is not None:  # modules of this plot (cluster / thickness) that are loadable
+        serials = module_df["MODULE.serialNumber"]
+        pipeline.append((LOADABLE_LABEL, pd.to_datetime(LOADABLE_DATES[LOADABLE_DATES.index.isin(serials)], utc=True),
+                         'black', '-'))
     counts = []
     for label, times, color, ls in pipeline:
         if len(times) == 0:

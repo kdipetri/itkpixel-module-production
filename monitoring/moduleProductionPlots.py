@@ -21,7 +21,9 @@ from plot_duration import (
     create_stage_duration_histograms,
     create_stage_duration_summary,
 )
+from itkprod.grading import loadable_dates
 from plot_throughput import (
+    set_loadable_dates,
     create_cumulative_all_clusters,
     create_cumulative_by_site,
     create_cumulative_pipeline_plot,
@@ -226,6 +228,7 @@ def main():
     module_df, bm_df          = apply_cern_japan_cluster(module_df, bm_df)
 
     quad_df = module_df[module_df['MODULE.type_code'].str.contains('QUAD', na=False)]
+    set_loadable_dates(loadable_dates())  # black "Loadable v1.0.0" line in the cumulative pipelines
 
     create_monthly_production(quad_df, f"{PLOTS}/monthly_modules.png", cluster="All Clusters — Quads", data_date=data_date)
     create_cumulative_all_clusters(quad_df, bm_df, flex_df, str(PLOTS), data_date=data_date, label="All Clusters — Quads")
