@@ -64,7 +64,7 @@ yield:
 	$(PYTHON) $(M)/analyze_quad_yield.py
 	$(PYTHON) $(M)/plot_completed_module_breakdowns.py
 	$(PYTHON) $(M)/plot_yield_evolution.py
-	$(PYTHON) $(M)/plot_bad_flags.py
+	$(PYTHON) $(M)/plot_yield_drivers.py
 	$(PYTHON) $(M)/plot_problem_backlog.py
 	$(PYTHON) $(M)/plot_time_to_completion.py
 	$(PYTHON) $(M)/plot_quad_cluster_progress.py

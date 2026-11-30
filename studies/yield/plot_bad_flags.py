@@ -6,8 +6,8 @@ Unhappy/Graveyard) / Unhappy Complete (reached Final Cold) / Unhappy Incomplete
 (removed before completing Final Cold) / Graveyard.
 
 Output:
-  web/plots/bad_flags_<cluster>.png
-  web/plots/bad_flags_all_clusters.png
+  output/yield/bad_flags_<cluster>.png
+  output/yield/bad_flags_all_clusters.png
 """
 
 from __future__ import annotations
@@ -28,7 +28,9 @@ from itkprod.grading import (
     add_source_note,
     load_quads,
 )
-from itkprod.paths import PLOTS
+from itkprod.paths import study_output
+
+OUTPUT = study_output(__file__)  # output/<this folder>/
 
 STAGE_KEYS = ("fc", "unhappy_complete", "unhappy_incomplete", "graveyard")
 
@@ -113,7 +115,7 @@ def save_bad_flags_fig(slug: str, display_name: str, grp: pd.DataFrame) -> None:
     fig = plot_bad_flags(f"{display_name} — BAD flags", grp)
     if fig is None:
         return
-    out = f"{PLOTS}/bad_flags_{slug}.png"
+    out = f"{OUTPUT}/bad_flags_{slug}.png"
     add_source_note(fig)
     fig.savefig(out, dpi=150, bbox_inches="tight")
     plt.close(fig)
