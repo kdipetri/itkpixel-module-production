@@ -200,10 +200,10 @@ def prepare(denom: pd.DataFrame) -> pd.DataFrame:
 # the bottom). Each group has its own colour family; Stuck / Graveyard match the other tabs.
 CATEGORY_GROUPS: list[tuple[str, list[tuple[str, str]]]] = [  # rainbow by group, greys for removed
     ("Sensor", [("IV Measure", "#6a3d9a")]),                                                           # purple
-    ("Powering &\ncalibration", [("SLDO", "#99000d"), ("Analog Readback", "#cb181d"), ("ADC Calibration", "#ef3b2c"),
-                                 ("VCal Calibration", "#fb6a4a"), ("LP Mode", "#fcbba1")]),            # reds
-    ("Readout &\ntuning", [("Data Transmission", "#d94801"), ("Tuning", "#fd8d3c"),
-                           ("Injection Capacitance", "#fdd0a2")]),                                     # oranges
+    ("Powering &\ncalibration", [("SLDO", "#800000"), ("Analog Readback", "#b30000"), ("ADC Calibration", "#e00000"),
+                                 ("VCal Calibration", "#ff2a2a"), ("LP Mode", "#ff6666")]),            # reds
+    ("Readout &\ntuning", [("Data Transmission", "#ff7000"), ("Tuning", "#ff9a1f"),
+                           ("Injection Capacitance", "#ffbe5c")]),                                     # oranges
     ("Pixel quality", [("Min Health Test", "#b8860b"), ("Pixel Failure Analysis", "#e6b800"),
                        ("Disabled Columns", "#ffd92f"), ("Bad Pixels", "#fff3a0")]),                   # yellows
     ("Non-electrical", [(NONEL_TESTS, "#31a354")]),                                                    # green
