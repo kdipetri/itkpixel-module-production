@@ -1,5 +1,7 @@
 """Stage-history helpers (MODULE.stages / *.locations entries)."""
 
+import pandas as pd
+
 from itkprod.clusters import institution_lookup
 
 
@@ -62,24 +64,27 @@ def get_earliest_stage_timestamp(stage_list, stage_name):
 
 
 def get_bm_reception_ts(stages, locations, cluster_code):
-    """Return the bare-module reception timestamp.
+    """Return the bare-module reception timestamp: the earlier of
 
-    Primary: earliest BAREMODULERECEPTION entry in stages.
-    Fallback: dateTime of the *last* BAREMODULEASSEMBLY location entry whose
-    institution maps to the BM's own cluster.  This covers sites that stopped
-    registering a separate BAREMODULERECEPTION stage and only record
-    BAREMODULEASSEMBLY; using the last entry at the home cluster skips
-    CERN_TRANSIT and other intermediate hops.
+    - the earliest BAREMODULERECEPTION stage sign-off, and
+    - the arrival at the home cluster: dateTime of the *last* BAREMODULEASSEMBLY location
+      entry whose institution maps to the BM's own cluster (the last entry at the home
+      cluster skips CERN_TRANSIT and other intermediate hops).
+
+    Either alone if only one exists. The arrival covers sites that only record
+    BAREMODULEASSEMBLY, and sign-offs entered in bulk long after the BM arrived (e.g. Japan's
+    BAREMODULERECEPTION sign-offs of 2026-11-15 for BMs assembled months earlier).
     """
-    ts = get_earliest_stage_timestamp(stages, 'BAREMODULERECEPTION')
-    if ts is not None:
-        return ts
+    signoff = get_earliest_stage_timestamp(stages, 'BAREMODULERECEPTION')
     lookup = institution_lookup()
     last_home = None
     for loc in (locations if locations is not None else []):
         if loc.get('stage') == 'BAREMODULEASSEMBLY' and lookup.get(loc.get('institution')) == cluster_code:
             last_home = loc.get('dateTime')
-    return last_home
+    candidates = [t for t in (signoff, last_home) if t is not None]
+    if not candidates:
+        return None
+    return min(candidates, key=lambda t: pd.to_datetime(t, utc=True))
 
 
 def fmt_stage(name):

@@ -91,6 +91,12 @@ def filter_components(module_df, bm_df, flex_df):
     from_parent = bm_df['BARE_MODULE.serialNumber'].map(parent_cluster)
     has_parent = from_parent.notna()
     bm_df.loc[has_parent, 'BARE_MODULE.cluster_code'] = from_parent[has_parent]
+    # Parent module creation time: a BM cannot have been received after its module was made
+    # (used to cap reception dates logged late; see plot_throughput._plot_cumulative_pipeline).
+    parent_cts = {}
+    for col in ['BARE_MODULE_0.serialNumber', 'BARE_MODULE_1.serialNumber', 'BARE_MODULE_2.serialNumber']:
+        parent_cts.update(zip(module_df[col], module_df['MODULE.cts']))
+    bm_df['BARE_MODULE.parent_cts'] = bm_df['BARE_MODULE.serialNumber'].map(parent_cts)
 
     flex_df = flex_df[
         (flex_df['PCB.type_code'] == 'QUAD_PCB') &

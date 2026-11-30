@@ -156,9 +156,13 @@ def _plot_cumulative_pipeline(ax, module_df, bm_df, flex_df):
                 r['BARE_MODULE.stages'], r['BARE_MODULE.locations'], r['BARE_MODULE.cluster_code']
             ),
             axis=1,
-        ).dropna(),
+        ),
         utc=True,
     )
+    if 'BARE_MODULE.parent_cts' in bm_df:  # received no later than its module was created
+        bm_times = bm_times.where(bm_times.isna(), pd.concat(
+            [bm_times, pd.to_datetime(bm_df['BARE_MODULE.parent_cts'], utc=True)], axis=1).min(axis=1))
+    bm_times = bm_times.dropna()
     flex_times = pd.to_datetime(
         flex_df['PCB.stages'].apply(
             get_earliest_stage_timestamp,
