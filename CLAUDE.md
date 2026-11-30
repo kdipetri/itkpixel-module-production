@@ -69,7 +69,12 @@ make publish      # web/publish.sh: rsync web/{index.html,plots,inventory} to EO
 
 Website yield tabs (main tabs, each a section of `#panel-yield` shown by `#ctrl-tab-y*` radios): *Yield by Site* (cluster/site yield, UG fraction; `quad_cluster_progress.png` is still made by `make yield` but taken off the page for now), *Yield Evolution* (2x2: by quarter, by batch / by month, cumulative), *Yield Drivers* (failure categories, BAD flags by stage), *Backlog* (all clusters: `problem_backlog_*.png`; per cluster: `problem_backlog_*_<CLUSTER>.png`, with the by-cluster plot replaced by a by-site version; bottom row = `problem_backlog_{stuck,uh_early}_by_month[_<CLUSTER>].png`, stage × month the module became stuck / was moved to Unhappy without a Final Cold sign-off, with an 'n=0' placeholder when empty, site = `MODULE.currentLocation_code`; CERN_JAPAN separate, while the all-cluster plots fold it into Japan). The *Time to Completion* tab is a 2x2 grid per view, from `monitoring/plot_time_to_completion.py`:
 - `time_to_completion_km_by_quarter[_C]`: Kaplan-Meier curves by assembly quarter, last 6 quarters with ≥ 15 modules.
-- `time_to_completion_stages` (all clusters, by cluster) / `time_to_completion_stages_by_site_C` (per cluster, by assembly site): where the time goes, for modules assembled since Jan 2026.
+- `time_to_completion_stages` (all clusters, by cluster) / `time_to_completion_by_site_visited_C` (per cluster): where the time goes, for modules assembled since Jan 2026.
+  - The per-site version splits each module's time at its `MODULE.locations` arrival dates.
+  - *Shipping* = last sign-off at a site → arrival at the next.
+  - A stay at a site without sign-offs (APS parylene) is charged to that site and the next signed-off stage.
+  - `time_to_completion_by_route_C` (one bar per route, legs per site) is also made but not shown.
+  - Parylene is split into masking / coating / unmasking / post-parylene tests (reds).
 - `time_to_completion_within[_C]`: % completed within 120 / 180 d by assembly month, shown once the full window has elapsed.
 - `time_to_completion_open_age[_C]`: open modules by current stage and age, stuck shown separately.
 Per-cluster suffix = `SHORT` name; CERN_JAPAN is separate. `stage_duration_summary_short_*` / `batch_duration_*` are still generated but no longer on the quad page.
