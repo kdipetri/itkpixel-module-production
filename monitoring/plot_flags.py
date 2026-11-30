@@ -63,7 +63,11 @@ def create_graveyard_flags_by_month(df, base_path, title='All Clusters — Quads
             counts.loc[c, mo] += 1
     per_month = month.value_counts().reindex(months, fill_value=0)
 
-    fig, ax = plt.subplots(figsize=(14, 6))
+    # The GRAVEYARD-month version sits in the website's Bad Flags grid next to 10x5.5 plots,
+    # so it uses the same size (and smaller fonts); the assembly-month version keeps 14x6.
+    compact = by_gy
+    fs = (lambda big, small: small if compact else big)
+    fig, ax = plt.subplots(figsize=(10, 5.5) if compact else (14, 6))
     data = counts.to_numpy().astype(float)
     # sqrt scale so a single bulk month (e.g. a cell-isolation batch) doesn't wash out the rest
     norm = PowerNorm(gamma=0.5, vmin=0, vmax=data.max() * 1.15)
@@ -72,17 +76,17 @@ def create_graveyard_flags_by_month(df, base_path, title='All Clusters — Quads
         for j in range(len(months)):
             v = int(data[i, j])
             if v:
-                ax.text(j, i, v, ha='center', va='center', fontsize=9,
+                ax.text(j, i, v, ha='center', va='center', fontsize=fs(9, 7.5),
                         color='white' if norm(v) > 0.6 else 'black')
     # Row totals on the right, graveyard modules per assembly month on top
     for i, row in enumerate(rows):
-        ax.text(len(months) - 0.3, i, f'{counts.loc[row].sum():,}', ha='left', va='center', fontsize=10)
+        ax.text(len(months) - 0.3, i, f'{counts.loc[row].sum():,}', ha='left', va='center', fontsize=fs(10, 8.5))
     for j, n in enumerate(per_month):
-        ax.text(j, -0.75, n, ha='center', va='bottom', fontsize=9, color='dimgray')
-    ax.text(len(months) - 0.3, -0.75, f'{len(gy):,}', ha='left', va='bottom', fontsize=10, color='dimgray')
+        ax.text(j, -0.75, n, ha='center', va='bottom', fontsize=fs(9, 7.5), color='dimgray')
+    ax.text(len(months) - 0.3, -0.75, f'{len(gy):,}', ha='left', va='bottom', fontsize=fs(10, 8.5), color='dimgray')
 
-    ax.set_yticks(range(len(rows)), rows, fontsize=12)
-    ax.set_xticks(range(len(months)), [f'{p.month}/{p.year}' for p in months], rotation=45, ha='right', fontsize=11)
+    ax.set_yticks(range(len(rows)), rows, fontsize=fs(12, 10))
+    ax.set_xticks(range(len(months)), [f'{p.month}/{p.year}' for p in months], rotation=45, ha='right', fontsize=fs(11, 9))
     ax.set_xticks(np.arange(len(months) + 1) - 0.5, minor=True)
     ax.set_yticks(np.arange(len(rows) + 1) - 0.5, minor=True)
     ax.grid(False)
@@ -91,9 +95,12 @@ def create_graveyard_flags_by_month(df, base_path, title='All Clusters — Quads
     ax.set_ylim(len(rows) - 0.5, -1.4)
     ax.set_xlabel('Month Moved to GRAVEYARD' if by_gy else 'Month Assembled')
     ax.set_title(f'BAD Flags for GRAVEYARD Modules ({title})', loc='left', fontsize=16, pad=12)
-    ax.text(1.0, 1.01, 'top row: GRAVEYARD modules per month; right: row totals\n'
-                       'a module with flags in several categories is counted in each',
-            transform=ax.transAxes, ha='right', va='bottom', fontsize=9, color='dimgray')
+    note = ('top row: GRAVEYARD modules per month; right: row totals\n'
+            'a module with flags in several categories is counted in each')
+    if compact:  # no room beside the title: note at the bottom left, opposite the data stamp
+        fig.text(0.01, 0.01, note, ha='left', va='bottom', fontsize=8, color='dimgray')
+    else:
+        ax.text(1.0, 1.01, note, transform=ax.transAxes, ha='right', va='bottom', fontsize=9, color='dimgray')
     fig.tight_layout()
     add_data_timestamp(fig, data_date)
     fig.savefig(base_path)
