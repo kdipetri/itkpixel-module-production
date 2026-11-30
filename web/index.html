@@ -117,7 +117,11 @@
     #ctrl-tab-inventory:checked  ~ #main-tabs label[for="ctrl-tab-inventory"]  { background: #3a6abf; color: white; }
     #ctrl-tab-completion:checked ~ #main-tabs label[for="ctrl-tab-completion"] { background: #3a6abf; color: white; }
     #ctrl-tab-activity:checked   ~ #main-tabs label[for="ctrl-tab-activity"]   { background: #3a6abf; color: white; }
-    #ctrl-tab-yield:checked      ~ #main-tabs label[for="ctrl-tab-yield"]      { background: #3a6abf; color: white; }
+    #ctrl-tab-ysite:checked      ~ #main-tabs label[for="ctrl-tab-ysite"] { background: #3a6abf; color: white; }
+    #ctrl-tab-yevol:checked      ~ #main-tabs label[for="ctrl-tab-yevol"] { background: #3a6abf; color: white; }
+    #ctrl-tab-ydrivers:checked   ~ #main-tabs label[for="ctrl-tab-ydrivers"] { background: #3a6abf; color: white; }
+    #ctrl-tab-ybacklog:checked   ~ #main-tabs label[for="ctrl-tab-ybacklog"] { background: #3a6abf; color: white; }
+    #ctrl-tab-ygraveyard:checked ~ #main-tabs label[for="ctrl-tab-ygraveyard"] { background: #3a6abf; color: white; }
     #ctrl-tab-completed:checked  ~ #main-tabs label[for="ctrl-tab-completed"]  { background: #3a6abf; color: white; }
     /* Main tab panel switching */
     #ctrl-tab-inventory:checked  ~ #panel-modules    { display: none; }
@@ -126,8 +130,21 @@
     #ctrl-tab-completion:checked ~ #panel-completion { display: block; }
     #ctrl-tab-activity:checked   ~ #panel-modules    { display: none; }
     #ctrl-tab-activity:checked   ~ #panel-activity   { display: block; }
-    #ctrl-tab-yield:checked      ~ #panel-modules    { display: none; }
-    #ctrl-tab-yield:checked      ~ #panel-yield      { display: block; }
+    #ctrl-tab-ysite:checked      ~ #panel-modules { display: none; }
+    #ctrl-tab-ysite:checked      ~ #panel-yield   { display: block; }
+    #ctrl-tab-ysite:checked      ~ #panel-yield #yield-overview { display: block; }
+    #ctrl-tab-yevol:checked      ~ #panel-modules { display: none; }
+    #ctrl-tab-yevol:checked      ~ #panel-yield   { display: block; }
+    #ctrl-tab-yevol:checked      ~ #panel-yield #yield-evolution { display: block; }
+    #ctrl-tab-ydrivers:checked   ~ #panel-modules { display: none; }
+    #ctrl-tab-ydrivers:checked   ~ #panel-yield   { display: block; }
+    #ctrl-tab-ydrivers:checked   ~ #panel-yield #yield-breakdown { display: block; }
+    #ctrl-tab-ybacklog:checked   ~ #panel-modules { display: none; }
+    #ctrl-tab-ybacklog:checked   ~ #panel-yield   { display: block; }
+    #ctrl-tab-ybacklog:checked   ~ #panel-yield #yield-backlog { display: block; }
+    #ctrl-tab-ygraveyard:checked ~ #panel-modules { display: none; }
+    #ctrl-tab-ygraveyard:checked ~ #panel-yield   { display: block; }
+    #ctrl-tab-ygraveyard:checked ~ #panel-yield #yield-flags { display: block; }
     #ctrl-tab-completed:checked  ~ #panel-modules    { display: none; }
     #ctrl-tab-completed:checked  ~ #panel-completed  { display: block; }
 
@@ -153,20 +170,7 @@
     #ctrl-cluster-PIXEL_MODULE_ITALY:checked        ~ #panel-yield #yield-summary-PIXEL_MODULE_ITALY        { display: grid; }
     #ctrl-cluster-PIXEL_MODULE_CERN:checked         ~ #panel-yield #yield-summary-PIXEL_MODULE_CERN         { display: grid; }
 
-    /* Yield sub-tab active button */
-    #ctrl-yield-overview:checked  ~ #yield-tabs label[for="ctrl-yield-overview"]  { background: #3a6abf; color: white; }
-    #ctrl-yield-evolution:checked ~ #yield-tabs label[for="ctrl-yield-evolution"] { background: #3a6abf; color: white; }
-    #ctrl-yield-breakdown:checked ~ #yield-tabs label[for="ctrl-yield-breakdown"] { background: #3a6abf; color: white; }
-    #ctrl-yield-evolution:checked ~ #yield-overview  { display: none; }
-    #ctrl-yield-evolution:checked ~ #yield-evolution { display: block; }
-    #ctrl-yield-breakdown:checked ~ #yield-overview  { display: none; }
-    #ctrl-yield-breakdown:checked ~ #yield-breakdown { display: block; }
-    #ctrl-yield-backlog:checked   ~ #yield-tabs label[for="ctrl-yield-backlog"]   { background: #3a6abf; color: white; }
-    #ctrl-yield-backlog:checked   ~ #yield-overview  { display: none; }
-    #ctrl-yield-backlog:checked   ~ #yield-backlog   { display: block; }
-    #ctrl-yield-flags:checked     ~ #yield-tabs label[for="ctrl-yield-flags"]     { background: #3a6abf; color: white; }
-    #ctrl-yield-flags:checked     ~ #yield-overview  { display: none; }
-    #ctrl-yield-flags:checked     ~ #yield-flags     { display: block; }
+    /* Yield sections: each is its own main tab (rules next to the main-tab rules above) */
 
     /* Bad flags: all-clusters plots, or the selected cluster's plots (by site) */
     #ctrl-cluster-PIXEL_MODULE_JAPAN:checked        ~ #panel-yield #flags-all,
@@ -531,7 +535,11 @@
 <input type="radio" name="maintab" id="ctrl-tab-inventory"  hidden>
 <input type="radio" name="maintab" id="ctrl-tab-completion" hidden>
 <input type="radio" name="maintab" id="ctrl-tab-activity"   hidden>
-<input type="radio" name="maintab" id="ctrl-tab-yield"      hidden>
+<input type="radio" name="maintab" id="ctrl-tab-ysite" hidden>
+<input type="radio" name="maintab" id="ctrl-tab-yevol" hidden>
+<input type="radio" name="maintab" id="ctrl-tab-ydrivers" hidden>
+<input type="radio" name="maintab" id="ctrl-tab-ybacklog" hidden>
+<input type="radio" name="maintab" id="ctrl-tab-ygraveyard" hidden>
 <input type="radio" name="maintab" id="ctrl-tab-completed"  hidden>
 
 <!-- ── Top-level: cluster selector ── -->
@@ -557,7 +565,11 @@
   <label class="tab" for="ctrl-tab-completion">Time to Completion</label>
   <label class="tab" for="ctrl-tab-activity">Recent Activity</label>
   <label class="tab" for="ctrl-tab-completed">Completed Modules</label>
-  <label class="tab" for="ctrl-tab-yield">Yield</label>
+  <label class="tab" for="ctrl-tab-ysite">Yield by Site</label>
+  <label class="tab" for="ctrl-tab-yevol">Yield Evolution</label>
+  <label class="tab" for="ctrl-tab-ydrivers">Yield Drivers</label>
+  <label class="tab" for="ctrl-tab-ybacklog">Backlog</label>
+  <label class="tab" for="ctrl-tab-ygraveyard">Graveyard Modules</label>
 </div>
 
 <!-- ═══════════════════════════════════════════════
@@ -1023,21 +1035,8 @@
      ═══════════════════════════════════════════════ -->
 <div id="panel-yield" class="hidden">
 
-  <!-- Third level: yield sub-tabs -->
-  <input type="radio" name="yieldtab" id="ctrl-yield-overview"  checked hidden>
-  <input type="radio" name="yieldtab" id="ctrl-yield-evolution" hidden>
-  <input type="radio" name="yieldtab" id="ctrl-yield-breakdown" hidden>
-  <input type="radio" name="yieldtab" id="ctrl-yield-backlog"   hidden>
-  <input type="radio" name="yieldtab" id="ctrl-yield-flags"     hidden>
-  <div class="tab-bar" id="yield-tabs">
-    <label class="tab" for="ctrl-yield-overview">Breakdown by Site</label>
-    <label class="tab" for="ctrl-yield-evolution">Time Evolution</label>
-    <label class="tab" for="ctrl-yield-breakdown">Failure Categories</label>
-    <label class="tab" for="ctrl-yield-backlog">Problem Backlog</label>
-    <label class="tab" for="ctrl-yield-flags">Bad Flags</label>
-  </div>
 
-  <div id="yield-overview">
+  <div id="yield-overview" class="hidden">
 
   <!-- All Quad Clusters: cross-cluster comparison -->
   <div id="yield-all" class="overview-grid">
