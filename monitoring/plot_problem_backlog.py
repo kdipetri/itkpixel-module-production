@@ -60,7 +60,7 @@ STAGE_ORDER = [
     "MODULE/INIT", "MODULE/ASSEMBLY", "MODULE/WIREBONDING", "MODULE/INITIAL_WARM",
     "MODULE/INITIAL_COLD", "MODULE/PARYLENE_MASKING", "MODULE/PARYLENE_COATING",
     "MODULE/PARYLENE_UNMASKING", "MODULE/WIREBOND_PROTECTION", "MODULE/POST_PARYLENE_WARM",
-    "MODULE/POST_PARYLENE_COLD", "MODULE/POST_PARYLENE", "MODULE/THERMAL_CYCLES", "MODULE/LONG_TERM_STABILITY_TEST",
+    "MODULE/POST_PARYLENE_COLD", "MODULE/THERMAL_CYCLES", "MODULE/LONG_TERM_STABILITY_TEST",
     "MODULE/FINAL_WARM", "MODULE/QC_CROSSCHECK",
 ]
 
@@ -393,6 +393,8 @@ def plot_stage_1d(cur: pd.DataFrame, label: str = "All Clusters", suffix: str = 
     if cur.empty:
         return
     order = [st for st in STAGE_ORDER + POST_FC_ORDER if st not in STAGE_1D_MERGE]
+    # merged Post-parylene warm + cold column (not a stage itself) goes after Wirebond protection
+    order.insert(order.index("MODULE/WIREBOND_PROTECTION") + 1, "MODULE/POST_PARYLENE")
     stages = [st for st in order if st in set(cur.stage)]
     stages += sorted(set(cur.stage.dropna()) - set(stages))
     tab = pd.crosstab(cur.stage, cur.cat).reindex(index=stages, columns=[k for k, *_ in CATS], fill_value=0)
