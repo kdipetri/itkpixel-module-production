@@ -469,7 +469,8 @@ def _stuck_since(stages) -> pd.Timestamp:
 def prepare_denom(denom_quad: pd.DataFrame) -> pd.DataFrame:
     """Add `_date` (date of the module's outcome) and `_assembly_date` (first MODULE/INIT)
     columns to a denom quads dataframe. Outcome date:
-      Final Cold or later  -> Final Cold E_SUMMARY date (backup: latest MODULE/FINAL_COLD sign-off)
+      Final Cold or later  -> Final Cold E_SUMMARY date (backups: latest MODULE/FINAL_COLD,
+                              then latest MODULE/COMPLETE sign-off)
       Unhappy / Graveyard  -> latest move into Unhappy / Graveyard (complete or incomplete)
       Stuck                -> date it became stuck (see _stuck_since)"""
     denom_quad = denom_quad.copy()
@@ -479,6 +480,9 @@ def prepare_denom(denom_quad: pd.DataFrame) -> pd.DataFrame:
     # Backup when there is no Final Cold E_SUMMARY date: latest MODULE/FINAL_COLD sign-off.
     no_fc = date.isna()
     date[no_fc] = stages[no_fc].apply(lambda st: _entered_state_date(st, "FINAL_COLD"))
+    # Last resort (modules that skipped Final Cold): latest move to MODULE/COMPLETE.
+    no_fc = date.isna()
+    date[no_fc] = stages[no_fc].apply(lambda st: _entered_state_date(st, "COMPLETE"))
     for state in ("UNHAPPY", "GRAVEYARD"):
         is_state = stage == f"MODULE/{state}"
         date[is_state] = stages[is_state].apply(lambda st, s=state: _entered_state_date(st, s))

@@ -86,7 +86,7 @@ Yield-analysis rules (all in `grading.load_modules`, inherited by every `load_qu
 - Denominator = modules at FC stages or UNHAPPY/GRAVEYARD, plus **stuck** modules counted as failed. Stuck = not completed, first INIT > 165 d ago, last stage change > 90 d ago.
 - `MODULE/NOTCONSIDEREDINYIELDS` is dropped.
 - Modules from pre-production BM batches in `metadata/excluded_bm_batches.json` are dropped. The production plots use the same list, which includes the HPK and Micron150 "last pre-production" batches and the thin FBK qualification batch.
-- Cumulative yield ("month of sign-off", `plot_yield_evolution.prepare_denom`): date = Final Cold E_SUMMARY date for completed modules (backup: latest `MODULE/FINAL_COLD` sign-off; ~29 completed modules without any FC sign-off stay undated), the latest move into Unhappy/Graveyard (incl. `LLS/…`) for those, and for stuck modules the date they became stuck, max(INIT + 165 d, last stage change + 90 d).
+- Cumulative yield ("month of sign-off", `plot_yield_evolution.prepare_denom`): date = Final Cold E_SUMMARY date for completed modules (backups: latest `MODULE/FINAL_COLD` sign-off, then latest `MODULE/COMPLETE`; ~5 modules stay undated), the latest move into Unhappy/Graveyard (incl. `LLS/…`) for those, and for stuck modules the date they became stuck, max(INIT + 165 d, last stage change + 90 d).
 - Loaded stages (`OB_LOADED_MODULE_CELL/*`, `LLS/*`) are normalized to `MODULE/LOADED` (completed).
 - Tiers: green ⊂ loadable ⊂ loadable with no non-electrical requirements.
 - Scripts that read the parquet directly (`monitoring/plot_quad_cluster_progress`, `crosscheck_*`, `compare_warm_cold_stages`) do not get the stuck flag.
