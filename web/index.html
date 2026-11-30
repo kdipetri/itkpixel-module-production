@@ -351,7 +351,7 @@
     #ctrl-cluster-PIXEL_MODULE_ITALY:checked        ~ #panel-inventory #batch-PIXEL_MODULE_ITALY        { display: block; }
     #ctrl-cluster-PIXEL_MODULE_CERN:checked         ~ #panel-inventory #batch-PIXEL_MODULE_CERN         { display: block; }
 
-    /* Completion: flip all-vs-cluster panels for any specific cluster */
+    /* Time to Completion: all-clusters grid, or the selected cluster's grid */
     #ctrl-cluster-PIXEL_MODULE_JAPAN:checked        ~ #panel-completion #completion-all,
     #ctrl-cluster-PIXEL_MODULE_CERN_JAPAN:checked   ~ #panel-completion #completion-all,
     #ctrl-cluster-PIXEL_MODULE_FRANCE:checked       ~ #panel-completion #completion-all,
@@ -363,28 +363,15 @@
     #ctrl-cluster-PIXEL_MODULE_CERN:checked         ~ #panel-completion #completion-all
     { display: none; }
 
-    #ctrl-cluster-PIXEL_MODULE_JAPAN:checked        ~ #panel-completion #completion-cluster,
-    #ctrl-cluster-PIXEL_MODULE_CERN_JAPAN:checked   ~ #panel-completion #completion-cluster,
-    #ctrl-cluster-PIXEL_MODULE_FRANCE:checked       ~ #panel-completion #completion-cluster,
-    #ctrl-cluster-PIXEL_MODULE_GERMANY_BMBF:checked ~ #panel-completion #completion-cluster,
-    #ctrl-cluster-PIXEL_MODULE_GERMANY_MPI:checked  ~ #panel-completion #completion-cluster,
-    #ctrl-cluster-PIXEL_MODULE_UK:checked           ~ #panel-completion #completion-cluster,
-    #ctrl-cluster-PIXEL_MODULE_USA:checked          ~ #panel-completion #completion-cluster,
-    #ctrl-cluster-PIXEL_MODULE_ITALY:checked        ~ #panel-completion #completion-cluster,
-    #ctrl-cluster-PIXEL_MODULE_CERN:checked         ~ #panel-completion #completion-cluster
-    { display: block; }
-
-    /* Completion: cluster-specific images */
-    .panel .completion-img { display: none; }
-    #ctrl-cluster-PIXEL_MODULE_JAPAN:checked        ~ #panel-completion .completion-img[data-cluster="PIXEL_MODULE_JAPAN"]        { display: block; }
-    #ctrl-cluster-PIXEL_MODULE_CERN_JAPAN:checked   ~ #panel-completion .completion-img[data-cluster="PIXEL_MODULE_CERN_JAPAN"]   { display: block; }
-    #ctrl-cluster-PIXEL_MODULE_FRANCE:checked       ~ #panel-completion .completion-img[data-cluster="PIXEL_MODULE_FRANCE"]       { display: block; }
-    #ctrl-cluster-PIXEL_MODULE_GERMANY_BMBF:checked ~ #panel-completion .completion-img[data-cluster="PIXEL_MODULE_GERMANY_BMBF"] { display: block; }
-    #ctrl-cluster-PIXEL_MODULE_GERMANY_MPI:checked  ~ #panel-completion .completion-img[data-cluster="PIXEL_MODULE_GERMANY_MPI"]  { display: block; }
-    #ctrl-cluster-PIXEL_MODULE_UK:checked           ~ #panel-completion .completion-img[data-cluster="PIXEL_MODULE_UK"]           { display: block; }
-    #ctrl-cluster-PIXEL_MODULE_USA:checked          ~ #panel-completion .completion-img[data-cluster="PIXEL_MODULE_USA"]          { display: block; }
-    #ctrl-cluster-PIXEL_MODULE_ITALY:checked        ~ #panel-completion .completion-img[data-cluster="PIXEL_MODULE_ITALY"]        { display: block; }
-    #ctrl-cluster-PIXEL_MODULE_CERN:checked         ~ #panel-completion .completion-img[data-cluster="PIXEL_MODULE_CERN"]         { display: block; }
+    #ctrl-cluster-PIXEL_MODULE_JAPAN:checked        ~ #panel-completion #completion-summary-PIXEL_MODULE_JAPAN { display: grid; }
+    #ctrl-cluster-PIXEL_MODULE_CERN_JAPAN:checked   ~ #panel-completion #completion-summary-PIXEL_MODULE_CERN_JAPAN { display: grid; }
+    #ctrl-cluster-PIXEL_MODULE_FRANCE:checked       ~ #panel-completion #completion-summary-PIXEL_MODULE_FRANCE { display: grid; }
+    #ctrl-cluster-PIXEL_MODULE_GERMANY_BMBF:checked ~ #panel-completion #completion-summary-PIXEL_MODULE_GERMANY_BMBF { display: grid; }
+    #ctrl-cluster-PIXEL_MODULE_GERMANY_MPI:checked  ~ #panel-completion #completion-summary-PIXEL_MODULE_GERMANY_MPI { display: grid; }
+    #ctrl-cluster-PIXEL_MODULE_UK:checked           ~ #panel-completion #completion-summary-PIXEL_MODULE_UK { display: grid; }
+    #ctrl-cluster-PIXEL_MODULE_USA:checked          ~ #panel-completion #completion-summary-PIXEL_MODULE_USA { display: grid; }
+    #ctrl-cluster-PIXEL_MODULE_ITALY:checked        ~ #panel-completion #completion-summary-PIXEL_MODULE_ITALY { display: grid; }
+    #ctrl-cluster-PIXEL_MODULE_CERN:checked         ~ #panel-completion #completion-summary-PIXEL_MODULE_CERN { display: grid; }
 
     /* ── Triplets page ── */
     #ctrl-page-triplets:checked ~ #page-btns label[for="ctrl-page-triplets"] { background: #1a4fa0; color: white; }
@@ -861,51 +848,76 @@
      ═══════════════════════════════════════════════ -->
 <div id="panel-completion" class="hidden">
 
-  <!-- All Quad Clusters: simplified stage durations + per-batch duration -->
-  <div id="completion-all">
-    <div class="two-col">
-      <div class="panel">
-        <img src="plots/stage_duration_summary_short_ALL.png" alt="Stage duration summary — all clusters">
-      </div>
-      <div class="panel">
-        <img src="plots/batch_duration_ALL.png" alt="Batch duration — all clusters">
-      </div>
-    </div>
+  <!-- 2x2: time-to-completion curves by assembly quarter | where the time goes (by cluster / by assembly site)
+       share completed within 120/180 d by assembly month | open modules by current stage and age -->
+  <div id="completion-all" class="overview-grid">
+    <div class="panel"><img src="plots/time_to_completion_km_by_quarter.png" alt="Time to completion by assembly quarter — all clusters"></div>
+    <div class="panel"><img src="plots/time_to_completion_stages.png" alt="Where the time goes, by cluster — all clusters"></div>
+    <div class="panel"><img src="plots/time_to_completion_within.png" alt="Share completed within 120 / 180 days — all clusters"></div>
+    <div class="panel"><img src="plots/time_to_completion_open_age.png" alt="Open modules by current stage and age — all clusters"></div>
   </div>
 
-  <!-- Specific cluster: summary + batch duration -->
-  <div id="completion-cluster" class="hidden">
-    <div class="two-col">
-      <div class="panel">
-        <img class="completion-img" data-cluster="PIXEL_MODULE_JAPAN"        src="plots/stage_duration_summary_short_PIXEL_MODULE_JAPAN.png"        alt="Stage duration — Japan">
-        <img class="completion-img" data-cluster="PIXEL_MODULE_CERN_JAPAN"   src="plots/stage_duration_summary_short_PIXEL_MODULE_CERN_JAPAN.png"   alt="Stage duration — Japan-CERN">
-        <img class="completion-img" data-cluster="PIXEL_MODULE_FRANCE"       src="plots/stage_duration_summary_short_PIXEL_MODULE_FRANCE.png"       alt="Stage duration — France">
-        <img class="completion-img" data-cluster="PIXEL_MODULE_GERMANY_BMBF" src="plots/stage_duration_summary_short_PIXEL_MODULE_GERMANY_BMBF.png" alt="Stage duration — Germany BMBF">
-        <img class="completion-img" data-cluster="PIXEL_MODULE_GERMANY_MPI"  src="plots/stage_duration_summary_short_PIXEL_MODULE_GERMANY_MPI.png"  alt="Stage duration — Germany MPI">
-        <img class="completion-img" data-cluster="PIXEL_MODULE_UK"           src="plots/stage_duration_summary_short_PIXEL_MODULE_UK.png"           alt="Stage duration — UK">
-        <img class="completion-img" data-cluster="PIXEL_MODULE_USA"          src="plots/stage_duration_summary_short_PIXEL_MODULE_USA.png"          alt="Stage duration — USA">
-        <img class="completion-img" data-cluster="PIXEL_MODULE_ITALY"        src="plots/stage_duration_summary_short_PIXEL_MODULE_ITALY.png"        alt="Stage duration — Italy">
-        <img class="completion-img" data-cluster="PIXEL_MODULE_CERN"         src="plots/stage_duration_summary_short_PIXEL_MODULE_CERN.png"         alt="Stage duration — CERN">
-      </div>
-      <div class="panel">
-        <img class="completion-img" data-cluster="PIXEL_MODULE_JAPAN"        src="plots/batch_duration_PIXEL_MODULE_JAPAN.png"        alt="Batch duration — Japan">
-        <img class="completion-img" data-cluster="PIXEL_MODULE_CERN_JAPAN"   src="plots/batch_duration_PIXEL_MODULE_CERN_JAPAN.png"   alt="Batch duration — Japan-CERN">
-        <img class="completion-img" data-cluster="PIXEL_MODULE_FRANCE"       src="plots/batch_duration_PIXEL_MODULE_FRANCE.png"       alt="Batch duration — France">
-        <img class="completion-img" data-cluster="PIXEL_MODULE_GERMANY_BMBF" src="plots/batch_duration_PIXEL_MODULE_GERMANY_BMBF.png" alt="Batch duration — Germany BMBF">
-        <img class="completion-img" data-cluster="PIXEL_MODULE_GERMANY_MPI"  src="plots/batch_duration_PIXEL_MODULE_GERMANY_MPI.png"  alt="Batch duration — Germany MPI">
-        <img class="completion-img" data-cluster="PIXEL_MODULE_UK"           src="plots/batch_duration_PIXEL_MODULE_UK.png"           alt="Batch duration — UK">
-        <img class="completion-img" data-cluster="PIXEL_MODULE_USA"          src="plots/batch_duration_PIXEL_MODULE_USA.png"          alt="Batch duration — USA">
-        <img class="completion-img" data-cluster="PIXEL_MODULE_ITALY"        src="plots/batch_duration_PIXEL_MODULE_ITALY.png"        alt="Batch duration — Italy">
-        <img class="completion-img" data-cluster="PIXEL_MODULE_CERN"         src="plots/batch_duration_PIXEL_MODULE_CERN.png"         alt="Batch duration — CERN">
-      </div>
-    </div>
+  <div id="completion-summary-PIXEL_MODULE_JAPAN" class="overview-grid hidden">
+    <div class="panel"><img src="plots/time_to_completion_km_by_quarter_Japan.png" alt="Time to completion by assembly quarter — Japan"></div>
+    <div class="panel"><img src="plots/time_to_completion_stages_by_site_Japan.png" alt="Where the time goes, by assembly site — Japan"></div>
+    <div class="panel"><img src="plots/time_to_completion_within_Japan.png" alt="Share completed within 120 / 180 days — Japan"></div>
+    <div class="panel"><img src="plots/time_to_completion_open_age_Japan.png" alt="Open modules by current stage and age — Japan"></div>
   </div>
 
-  <!-- Time to completion (Kaplan-Meier) and where the time goes: all clusters compared,
-       shown for every cluster selection -->
-  <div id="completion-km" class="two-col" style="margin-top: 12px;">
-    <div class="panel"><img src="plots/time_to_completion_km.png" alt="Time to completion — all clusters"></div>
-    <div class="panel"><img src="plots/time_to_completion_stages.png" alt="Where the time goes — median time per stage"></div>
+  <div id="completion-summary-PIXEL_MODULE_CERN_JAPAN" class="overview-grid hidden">
+    <div class="panel"><img src="plots/time_to_completion_km_by_quarter_CERN_JAPAN.png" alt="Time to completion by assembly quarter — Japan-CERN"></div>
+    <div class="panel"><img src="plots/time_to_completion_stages_by_site_CERN_JAPAN.png" alt="Where the time goes, by assembly site — Japan-CERN"></div>
+    <div class="panel"><img src="plots/time_to_completion_within_CERN_JAPAN.png" alt="Share completed within 120 / 180 days — Japan-CERN"></div>
+    <div class="panel"><img src="plots/time_to_completion_open_age_CERN_JAPAN.png" alt="Open modules by current stage and age — Japan-CERN"></div>
+  </div>
+
+  <div id="completion-summary-PIXEL_MODULE_FRANCE" class="overview-grid hidden">
+    <div class="panel"><img src="plots/time_to_completion_km_by_quarter_France.png" alt="Time to completion by assembly quarter — France"></div>
+    <div class="panel"><img src="plots/time_to_completion_stages_by_site_France.png" alt="Where the time goes, by assembly site — France"></div>
+    <div class="panel"><img src="plots/time_to_completion_within_France.png" alt="Share completed within 120 / 180 days — France"></div>
+    <div class="panel"><img src="plots/time_to_completion_open_age_France.png" alt="Open modules by current stage and age — France"></div>
+  </div>
+
+  <div id="completion-summary-PIXEL_MODULE_GERMANY_BMBF" class="overview-grid hidden">
+    <div class="panel"><img src="plots/time_to_completion_km_by_quarter_Germany_BMBF.png" alt="Time to completion by assembly quarter — Germany BMBF"></div>
+    <div class="panel"><img src="plots/time_to_completion_stages_by_site_Germany_BMBF.png" alt="Where the time goes, by assembly site — Germany BMBF"></div>
+    <div class="panel"><img src="plots/time_to_completion_within_Germany_BMBF.png" alt="Share completed within 120 / 180 days — Germany BMBF"></div>
+    <div class="panel"><img src="plots/time_to_completion_open_age_Germany_BMBF.png" alt="Open modules by current stage and age — Germany BMBF"></div>
+  </div>
+
+  <div id="completion-summary-PIXEL_MODULE_GERMANY_MPI" class="overview-grid hidden">
+    <div class="panel"><img src="plots/time_to_completion_km_by_quarter_Germany_MPI.png" alt="Time to completion by assembly quarter — Germany MPI"></div>
+    <div class="panel"><img src="plots/time_to_completion_stages_by_site_Germany_MPI.png" alt="Where the time goes, by assembly site — Germany MPI"></div>
+    <div class="panel"><img src="plots/time_to_completion_within_Germany_MPI.png" alt="Share completed within 120 / 180 days — Germany MPI"></div>
+    <div class="panel"><img src="plots/time_to_completion_open_age_Germany_MPI.png" alt="Open modules by current stage and age — Germany MPI"></div>
+  </div>
+
+  <div id="completion-summary-PIXEL_MODULE_UK" class="overview-grid hidden">
+    <div class="panel"><img src="plots/time_to_completion_km_by_quarter_UK.png" alt="Time to completion by assembly quarter — UK"></div>
+    <div class="panel"><img src="plots/time_to_completion_stages_by_site_UK.png" alt="Where the time goes, by assembly site — UK"></div>
+    <div class="panel"><img src="plots/time_to_completion_within_UK.png" alt="Share completed within 120 / 180 days — UK"></div>
+    <div class="panel"><img src="plots/time_to_completion_open_age_UK.png" alt="Open modules by current stage and age — UK"></div>
+  </div>
+
+  <div id="completion-summary-PIXEL_MODULE_USA" class="overview-grid hidden">
+    <div class="panel"><img src="plots/time_to_completion_km_by_quarter_USA.png" alt="Time to completion by assembly quarter — USA"></div>
+    <div class="panel"><img src="plots/time_to_completion_stages_by_site_USA.png" alt="Where the time goes, by assembly site — USA"></div>
+    <div class="panel"><img src="plots/time_to_completion_within_USA.png" alt="Share completed within 120 / 180 days — USA"></div>
+    <div class="panel"><img src="plots/time_to_completion_open_age_USA.png" alt="Open modules by current stage and age — USA"></div>
+  </div>
+
+  <div id="completion-summary-PIXEL_MODULE_ITALY" class="overview-grid hidden">
+    <div class="panel"><img src="plots/time_to_completion_km_by_quarter_Italy.png" alt="Time to completion by assembly quarter — Italy"></div>
+    <div class="panel"><img src="plots/time_to_completion_stages_by_site_Italy.png" alt="Where the time goes, by assembly site — Italy"></div>
+    <div class="panel"><img src="plots/time_to_completion_within_Italy.png" alt="Share completed within 120 / 180 days — Italy"></div>
+    <div class="panel"><img src="plots/time_to_completion_open_age_Italy.png" alt="Open modules by current stage and age — Italy"></div>
+  </div>
+
+  <div id="completion-summary-PIXEL_MODULE_CERN" class="overview-grid hidden">
+    <div class="panel"><img src="plots/time_to_completion_km_by_quarter_CERN.png" alt="Time to completion by assembly quarter — CERN"></div>
+    <div class="panel"><img src="plots/time_to_completion_stages_by_site_CERN.png" alt="Where the time goes, by assembly site — CERN"></div>
+    <div class="panel"><img src="plots/time_to_completion_within_CERN.png" alt="Share completed within 120 / 180 days — CERN"></div>
+    <div class="panel"><img src="plots/time_to_completion_open_age_CERN.png" alt="Open modules by current stage and age — CERN"></div>
   </div>
 
 </div><!-- end panel-completion -->
@@ -1898,13 +1910,6 @@
     document.getElementById('tab-activity').classList.toggle('hidden', !isAll);
     if (!isAll && currentMainTab === 'activity') showMainTab('modules');
 
-    // Time to Completion panels
-    document.getElementById('completion-all').classList.toggle('hidden', !isAll);
-    document.getElementById('completion-cluster').classList.toggle('hidden', isAll);
-    if (!isAll) {
-      document.getElementById('img-summary-short').src = `plots/stage_duration_summary_short_${cluster}.png`;
-      document.getElementById('img-batch-dur').src     = `plots/batch_duration_${cluster}.png`;
-    }
 
     // Batch inventory: all-clusters table for ALL, specific table otherwise
     document.getElementById('all-batches-panel').classList.toggle('hidden', !isAll);
