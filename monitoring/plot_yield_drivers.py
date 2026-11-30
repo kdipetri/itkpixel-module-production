@@ -199,8 +199,8 @@ def prepare(denom: pd.DataFrame) -> pd.DataFrame:
 # legend top -> bottom; the stacked bars stack the reverse, so removed/stalled modules sit at
 # the bottom). Each group has its own colour family; Stuck / Graveyard match the other tabs.
 CATEGORY_GROUPS: list[tuple[str, list[tuple[str, str]]]] = [  # rainbow by group, greys for removed
-    ("Sensor", [("IV Measure", "#6a3d9a")]),                                                           # purple
-    ("Powering &\ncalibration", [("SLDO", "#800000"), ("Analog Readback", "#b30000"), ("ADC Calibration", "#e00000"),
+    ("Sensor", [("IV Measure", "#5b4fcf")]),                                                           # blue-violet
+    ("Powering &\ncalibration", [("SLDO", "#b0175e"), ("Analog Readback", "#b30000"), ("ADC Calibration", "#e00000"),
                                  ("VCal Calibration", "#ff2a2a"), ("LP Mode", "#ff6666")]),            # reds
     ("Readout &\ntuning", [("Data Transmission", "#ff7000"), ("Tuning", "#ff9a1f"),
                            ("Injection Capacitance", "#ffbe5c")]),                                     # oranges
