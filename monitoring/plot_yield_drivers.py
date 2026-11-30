@@ -27,8 +27,11 @@ import pandas as pd
 import seaborn as sns
 
 from analyze_quad_yield import YELLOW_BLOB_COL, add_yellow_failure_blob
+from plot_flags import _TO_GROUP, _flag_categories
 from itkprod.grading import (
     FAILURE_PRIORITY,
+    FC_DATE_COL,
+    FC_UG_COLORS,
     LEGEND_FONTSIZE,
     SHORT,
     STUCK_COL,
@@ -54,7 +57,7 @@ _STAGE_PREFIX = re.compile(r"^(MODULE/[A-Z_]+|BAREMODULERECEPTION)\.")
 
 NONEL_TESTS = "Non-electrical tests"
 BAD_FLAG = "BAD flag"
-UG_NO_TEST = "Unhappy/Graveyard, no failed test"
+UG_NO_TEST = "Unhappy/Graveyard, no failed test"  # split by BAD flag group in prepare()
 
 
 def _category(row) -> str | None:
@@ -67,8 +70,8 @@ def _category(row) -> str | None:
     if row[STUCK_COL]:
         return STUCK
     blob = row[YELLOW_BLOB_COL]
-    if blob is None:
-        return UNCLASSIFIED
+    if blob is None:  # nothing left after dropping missing data: left the flow untested
+        return UG_NO_TEST if row["_is_ug"] else UNCLASSIFIED
     cat = classify_module(blob)
     if cat != "Non-electrical":
         return cat or UNCLASSIFIED
@@ -122,11 +125,73 @@ def _cut_label(cut: str) -> str:
     return cut
 
 
+# The export's IV pass codes (IV_MEASURE.passed_QC*): 1 = passed, 15 = failed, and for a
+# stage with no IV measurement 0 (Final Warm) or 2 (Final Cold). module-grading compares
+# them with sel [1, 1], so a missing IV test shows up as an out-of-range IV "failure".
+IV_NO_TEST_CODES = {0, 2}
+
+
+def _fix_iv(blob: str | None, is_ug: bool) -> str | None:
+    """Turn 'no IV test' entries into missing data: dropped for Unhappy/Graveyard modules (as
+    analyze_quad_yield drops their other missing data), data_unavailable otherwise."""
+    if not blob:
+        return blob
+    try:
+        d = json.loads(blob)
+    except (TypeError, json.JSONDecodeError):
+        return blob
+    out = {}
+    for k, v in d.items():
+        if "IV_MEASURE" in k and v.get("reason") == "out_of_range":
+            try:
+                code = int(float(v.get("actual")))
+            except (TypeError, ValueError):
+                code = None
+            if code in IV_NO_TEST_CODES:
+                if is_ug:
+                    continue
+                v = {**v, "reason": "data_unavailable", "orig_reason": "no IV test"}
+        out[k] = v
+    if not out:
+        return None
+    real = [v for v in out.values() if v.get("reason") != "data_unavailable"]
+    return json.dumps(out if real else {"_missing": {"reason": "data_unavailable"}})
+
+
+def _removed_label(flags) -> str:
+    groups = {_TO_GROUP.get(c, c) for c in _flag_categories(flags)}
+    if len(groups) > 1:
+        return "Removed: multiple BAD flags"
+    return f"Removed: {next(iter(groups))}" if groups else "Removed: no BAD flag"
+
+
+OUTCOMES = [  # (key, label) in stacking order; colours from FC_UG_COLORS
+    ("fc", "Final Cold or later"),
+    ("unhappy_complete", "Unhappy complete"),
+    ("unhappy_incomplete", "Unhappy incomplete"),
+    ("graveyard", "Graveyard"),
+    ("stuck", "Stuck"),
+]
+
+
 def prepare(denom: pd.DataFrame) -> pd.DataFrame:
     denom = denom.copy()
     denom["_is_ug"] = denom["MODULE.currentStage_code"].isin(UG_STAGES)
     add_yellow_failure_blob(denom)
+    denom[YELLOW_BLOB_COL] = [_fix_iv(b, ug) for b, ug in zip(denom[YELLOW_BLOB_COL], denom["_is_ug"])]
+    stage = denom["MODULE.currentStage_code"]
+    fc = pd.to_datetime(denom[FC_DATE_COL], utc=True, errors="coerce")
+    outcome = pd.Series("fc", index=denom.index)
+    outcome[(stage == "MODULE/UNHAPPY") & fc.notna()] = "unhappy_complete"
+    outcome[(stage == "MODULE/UNHAPPY") & fc.isna()] = "unhappy_incomplete"
+    outcome[stage == "MODULE/GRAVEYARD"] = "graveyard"
+    outcome[denom[STUCK_COL]] = "stuck"
+    denom["_outcome"] = outcome
     denom["_cat"] = denom.apply(_category, axis=1)
+    # Modules removed (Unhappy/Graveyard) without any failed test: label by their BAD flag group
+    # (same groups as the Graveyard Modules tab).
+    untested = denom["_cat"] == UG_NO_TEST
+    denom.loc[untested, "_cat"] = denom.loc[untested, "MODULE.flags"].map(_removed_label)
     denom["_cuts"] = [set() if (c is None or c == STUCK) else _cuts(b)
                       for c, b in zip(denom["_cat"], denom[YELLOW_BLOB_COL])]
     denom["_init"] = denom["MODULE.stages"].apply(
@@ -138,8 +203,10 @@ def prepare(denom: pd.DataFrame) -> pd.DataFrame:
 def category_colors(df: pd.DataFrame) -> tuple[list[str], dict[str, str]]:
     """Categories in descending all-cluster loss order (fixed colours for every plot)."""
     order = df["_cat"].dropna().value_counts().index.tolist()
-    special = {STUCK: "#9575cd", UG_NO_TEST: "#3d3d3a", "Missing data only": "#c3c2b7", UNCLASSIFIED: "#e0e0e0"}
-    palette = iter(sns.color_palette("tab20", 20).as_hex())
+    special = {STUCK: "#9575cd", "Removed: no BAD flag": "#3d3d3a", "Missing data only": "#c3c2b7",
+               UNCLASSIFIED: "#e0e0e0"}
+    import itertools
+    palette = itertools.cycle(sns.color_palette("tab20", 20).as_hex() + sns.color_palette("tab20b", 20).as_hex())
     colors = {c: special.get(c) or next(palette) for c in order}
     return order, colors
 
@@ -172,6 +239,9 @@ DENOM_NOTE = ("Denominator: quads at Final Cold or later, Unhappy, Graveyard, or
 # ---------------------------------------------------------------------------
 
 def plot_pareto(df: pd.DataFrame, label: str, out: str, colors: dict[str, str]) -> None:
+    """Yield loss per failure category (each module once), bars stacked by the module's outcome
+    (Final Cold or later / Unhappy complete / incomplete / Graveyard / Stuck), with the
+    cumulative share of the loss."""
     n = len(df)
     counts = df["_cat"].dropna().value_counts()
     if n == 0 or counts.empty:
@@ -183,7 +253,14 @@ def plot_pareto(df: pd.DataFrame, label: str, out: str, colors: dict[str, str]) 
     ax.set_title(f"{label} — yield loss by failure category  (Loadable {yield_pct:.1f}%, n={n})",
                  fontsize=21, pad=12)
     x = np.arange(len(counts))
-    ax.bar(x, loss.values, color=[colors.get(c, "#999999") for c in counts.index], width=0.75, zorder=2)
+    bottom = np.zeros(len(counts))
+    for key, olabel in OUTCOMES:
+        y = np.array([100 * ((df["_cat"] == c) & (df["_outcome"] == key)).sum() / n for c in counts.index])
+        if y.sum() == 0:
+            continue
+        ax.bar(x, y, bottom=bottom, color=FC_UG_COLORS[key], width=0.75, edgecolor="white", linewidth=0.5,
+               label=olabel, zorder=2)
+        bottom += y
     for xi, l, c in zip(x, loss.values, counts.values):
         ax.text(xi, l, f"−{l:.1f}\n({c})", ha="center", va="bottom", fontsize=11)
     ax.set_xticks(x)
@@ -192,13 +269,20 @@ def plot_pareto(df: pd.DataFrame, label: str, out: str, colors: dict[str, str]) 
     ax.set_ylim(0, loss.max() * 1.25)
     ax.xaxis.grid(False)
     ax2 = ax.twinx()
-    ax2.plot(x, 100 * counts.cumsum() / counts.sum(), color="#333333", marker="o", linewidth=2, zorder=3)
+    ax2.plot(x, 100 * counts.cumsum() / counts.sum(), color="#333333", marker="o", linewidth=2, zorder=3,
+             label="Cumulative share of the loss")
     ax2.set_ylim(0, 105)
     ax2.set_ylabel("Cumulative share of the loss (%)", color="#555555")
     ax2.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0f}%"))
     ax2.grid(False)
+    h1, l1 = ax.get_legend_handles_labels()
+    h2, l2 = ax2.get_legend_handles_labels()
+    ax.legend(h1[::-1] + h2, l1[::-1] + l2, loc="center right", fontsize=LEGEND_FONTSIZE - 4, framealpha=0.9,
+              title="Module outcome", title_fontsize=LEGEND_FONTSIZE - 4)
     _save(fig, out, DENOM_NOTE + " Each failed module is counted once, under its highest-priority failing "
-          "test (as the exclusive failure-category plot);\nbar labels: yield loss in percentage points (modules).",
+          "test; bars stacked by the module's outcome.\nA missing IV test (module left the flow before Final "
+          "Warm/Cold) is missing data, not an IV failure. 'Removed: …' = Unhappy/Graveyard without any failed test, by BAD flag group.\n"
+          "Bar labels: yield loss in percentage points (modules).",
           stamp=True)
 
 
