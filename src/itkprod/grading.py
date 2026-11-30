@@ -21,7 +21,8 @@ from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
 from itkprod.clusters import cern_japan_module_mask
-from itkprod.paths import GRADED_PARQUET, GRADED_V100_PARQUET
+from itkprod.io import load_json
+from itkprod.paths import GRADED_PARQUET, GRADED_V100_PARQUET, METADATA
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -909,6 +910,10 @@ def load_modules(module_type: str, parquet: str = PARQUET) -> tuple[pd.DataFrame
     the in-memory footprint from 43k+ columns to ~115.
     """
     df = pd.read_parquet(parquet, columns=_parquet_columns(parquet))
+    # Pre-production bare module batches (metadata/excluded_bm_batches.json, shared with
+    # the production plots) are not part of the yield.
+    excluded = {e["batch_number"] for e in load_json(METADATA / "excluded_bm_batches.json")}
+    df = df[~df["BARE_MODULE_0.batch_number"].isin(excluded)]
     df = apply_cern_japan_cluster(df)
     df = normalize_stage_codes(df)
     is_type = df["GRADING.MODULE.module_type"].str.contains(module_type, na=False)

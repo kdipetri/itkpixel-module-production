@@ -1,4 +1,5 @@
 [
     {"batch_number": "Advafab V2 HPK Quad Bare Module last pre-production batch (Mar 2025)", "reason": "pre-production batch"},
-    {"batch_number": "Advafab V2 thin FBK planar Quad Bare Module qualifiction batch (Mar 2025)", "reason": "pre-production thin (100um) qualification batch; its modules are pre-production"}
+    {"batch_number": "Advafab V2 thin FBK planar Quad Bare Module qualifiction batch (Mar 2025)", "reason": "pre-production thin (100um) qualification batch; its modules are pre-production"},
+    {"batch_number": "Advafab V2 Micron150 Quad Bare Module last pre-production batch (Mar 2025)", "reason": "pre-production batch (shown as 'Adv pre Micron150' in the USA yield plots)"}
 ]

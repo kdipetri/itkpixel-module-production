@@ -43,6 +43,8 @@ from itkprod.grading import (
     FC_STAGES,
     SHORT,
     STUCK_COL,
+    STUCK_MIN_AGE_DAYS,
+    STUCK_MIN_IDLE_DAYS,
     V100_STYLE,
     add_v100_loadable,
     UG_STAGES,
@@ -441,15 +443,46 @@ def plot_all_clusters_cumulative(denom_quad: pd.DataFrame) -> None:
     print(f"Saved: {out}")
 
 
+def _entered_state_date(stages, state: str) -> pd.Timestamp:
+    """Latest move into `state` ('UNHAPPY' / 'GRAVEYARD'), incl. post-loading codes such as
+    LLS/UNHAPPY or OB_LOADED_MODULE_CELL/GRAVEYARD."""
+    try:
+        return max((pd.to_datetime(e["dateTime"], utc=True) for e in stages
+                    if str(e.get("code", "")).endswith("/" + state)), default=pd.NaT)
+    except TypeError:
+        return pd.NaT
+
+
+def _stuck_since(stages) -> pd.Timestamp:
+    """Date a module became stuck: the later of first MODULE/INIT + STUCK_MIN_AGE_DAYS and
+    last stage change + STUCK_MIN_IDLE_DAYS (it has had no stage change since)."""
+    init = _init_date(stages)
+    try:
+        last = max(pd.to_datetime(e["dateTime"], utc=True) for e in stages)
+    except (TypeError, ValueError):
+        return pd.NaT
+    if pd.isna(init):
+        return pd.NaT
+    return max(init + pd.Timedelta(days=STUCK_MIN_AGE_DAYS), last + pd.Timedelta(days=STUCK_MIN_IDLE_DAYS))
+
+
 def prepare_denom(denom_quad: pd.DataFrame) -> pd.DataFrame:
-    """Add `_date` (FC sign-off date, or UG transition date) and `_assembly_date`
-    (first MODULE/INIT) columns to a denom quads dataframe."""
+    """Add `_date` (date of the module's outcome) and `_assembly_date` (first MODULE/INIT)
+    columns to a denom quads dataframe. Outcome date:
+      Final Cold or later  -> Final Cold E_SUMMARY date
+      Unhappy / Graveyard  -> latest move into Unhappy / Graveyard (complete or incomplete)
+      Stuck                -> date it became stuck (see _stuck_since)"""
     denom_quad = denom_quad.copy()
-    is_ug = denom_quad["MODULE.currentStage_code"].isin(UG_STAGES)
-    fc_dates = pd.to_datetime(denom_quad[FC_DATE_COL], utc=True, errors="coerce")
-    ug_dates = denom_quad["MODULE.stages"].apply(_ug_transition_date)
-    denom_quad["_date"] = ug_dates.where(is_ug, fc_dates)
-    denom_quad["_assembly_date"] = denom_quad["MODULE.stages"].apply(_init_date)
+    stage = denom_quad["MODULE.currentStage_code"]
+    stages = denom_quad["MODULE.stages"]
+    date = pd.to_datetime(denom_quad[FC_DATE_COL], utc=True, errors="coerce")
+    for state in ("UNHAPPY", "GRAVEYARD"):
+        is_state = stage == f"MODULE/{state}"
+        date[is_state] = stages[is_state].apply(lambda st, s=state: _entered_state_date(st, s))
+    is_stuck = denom_quad[STUCK_COL]
+    date[is_stuck] = stages[is_stuck].apply(_stuck_since)
+    denom_quad["_date"] = date
+    denom_quad["_assembly_date"] = stages.apply(_init_date)
     return denom_quad
 
 

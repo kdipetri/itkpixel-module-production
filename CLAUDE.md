@@ -85,6 +85,8 @@ Website Yield tab: *Breakdown by Site* (cluster/site yield, UG fraction, progres
 Yield-analysis rules (all in `grading.load_modules`, inherited by every `load_quads` user):
 - Denominator = modules at FC stages or UNHAPPY/GRAVEYARD, plus **stuck** modules counted as failed. Stuck = not completed, first INIT > 165 d ago, last stage change > 90 d ago.
 - `MODULE/NOTCONSIDEREDINYIELDS` is dropped.
+- Modules from pre-production BM batches in `metadata/excluded_bm_batches.json` are dropped. The production plots use the same list, which includes the HPK and Micron150 "last pre-production" batches and the thin FBK qualification batch.
+- Cumulative yield ("month of sign-off", `plot_yield_evolution.prepare_denom`): date = Final Cold E_SUMMARY date for completed modules, the latest move into Unhappy/Graveyard (incl. `LLS/…`) for those, and for stuck modules the date they became stuck, max(INIT + 165 d, last stage change + 90 d).
 - Loaded stages (`OB_LOADED_MODULE_CELL/*`, `LLS/*`) are normalized to `MODULE/LOADED` (completed).
 - Tiers: green ⊂ loadable ⊂ loadable with no non-electrical requirements.
 - Scripts that read the parquet directly (`monitoring/plot_quad_cluster_progress`, `crosscheck_*`, `compare_warm_cold_stages`) do not get the stuck flag.
