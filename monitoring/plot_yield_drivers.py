@@ -8,8 +8,7 @@ Website grid (all clusters: no suffix; per cluster: _<CLUSTER>, e.g. _UK; CERN_J
   TL yield_drivers_pareto[_C].png   yield loss by failure category (each module once: highest-priority failing test), with
                                     cumulative share of the loss
   TR yield_drivers_trend[_C].png    failure rate per category by assembly quarter
-  BL yield_drivers_source[_C].png   failure rate per category by bare module batch (all clusters,
-                                    grouped by vendor) / by assembly site (per cluster)
+  BL yield_drivers_by_month[_C].png heatmap: failure rate per category by month assembled
   BR yield_drivers_cuts[_C].png     the individual cuts most often blocking modules: failing it at
                                     all vs. it being the only reason the module is not loadable
 """
@@ -34,12 +33,9 @@ from itkprod.grading import (
     SHORT,
     STUCK_COL,
     UG_STAGES,
-    batch_median_dates,
     classify_module,
-    compact_batch_label,
     data_date_str,
     load_quads,
-    vendor,
 )
 from itkprod.paths import PLOTS
 
@@ -48,8 +44,6 @@ FIGSIZE = (15, 8.5)
 STUCK = "Stuck (counted as failed)"
 UNCLASSIFIED = "Unclassified"
 MIN_QUARTER_N = 15
-MIN_BATCH_N = 20
-MIN_SITE_N = 10
 TOP_CUTS = 10
 _STAGE_PREFIX = re.compile(r"^(MODULE/[A-Z_]+|BAREMODULERECEPTION)\.")
 
@@ -244,71 +238,51 @@ def plot_trend(df: pd.DataFrame, label: str, out: str, order: list[str], colors:
           "are mostly modules that finished quickly.")
 
 
-def plot_source(df: pd.DataFrame, label: str, out: str, order: list[str], by: str) -> None:
-    """Heatmap: failure category (rows) x bare module batch (by='batch', grouped by vendor)
-    or assembly site (by='site'); cell = % of that column's denominator."""
-    if by == "batch":
-        col = "BARE_MODULE_0.batch_number"
-        sizes = df[col].value_counts()
-        keys = [k for k in sizes.index if sizes[k] >= MIN_BATCH_N]
-        dates = batch_median_dates(df)
-        keys.sort(key=lambda k: (vendor(k), dates.get(k, pd.Timestamp.max)))
-        names = [compact_batch_label(k) for k in keys]
-        xlabel, min_n = "Bare module batch (grouped by vendor, in production order)", MIN_BATCH_N
-    else:
-        col = "MODULE.institution_code"
-        sizes = df[col].value_counts()
-        keys = [k for k in sizes.index if sizes[k] >= MIN_SITE_N]
-        names = list(keys)
-        xlabel, min_n = "Assembly site", MIN_SITE_N
-    what = "bare module batch" if by == "batch" else "assembly site"
-    if not keys:
-        return _placeholder(out, f"{label} — failure rate by category and {what}",
-                            f"No {what} with ≥ {min_n} modules")
+MIN_MONTH_N = 5
+
+
+def plot_by_month(df: pd.DataFrame, label: str, out: str, order: list[str]) -> None:
+    """Heatmap: failure category (rows) x month assembled (first MODULE/INIT); cell = % of
+    that month's denominator failing with that category (each module counted once)."""
+    month = df["_init"].dt.tz_localize(None).dt.to_period("M")
+    sizes = month.value_counts().sort_index()
+    months = [p for p in sizes.index if sizes[p] >= MIN_MONTH_N]
+    if not months:
+        return _placeholder(out, f"{label} — failure rate by category and month assembled",
+                            f"Fewer than {MIN_MONTH_N} modules per month")
     cats = [c for c in order if (df["_cat"] == c).any()]
-    m = np.array([[100 * ((df[col] == k) & (df["_cat"] == c)).sum() / sizes[k] for k in keys] for c in cats])
-    total = np.array([100 * ((df[col] == k) & df["_cat"].notna()).sum() / sizes[k] for k in keys])
+    m = np.array([[100 * ((month == p) & (df["_cat"] == c)).sum() / sizes[p] for p in months] for c in cats])
+    total = np.array([100 * ((month == p) & df["_cat"].notna()).sum() / sizes[p] for p in months])
 
     sns.set_theme(style="white", context="talk")
     fig, ax = plt.subplots(figsize=FIGSIZE, constrained_layout=True)
-    ax.set_title(f"{label} — failure rate (%) by category and {what}", fontsize=21, pad=12)
+    ax.set_title(f"{label} — failure rate (%) by category and month assembled", fontsize=21, pad=12)
     vmax = max(np.nanmax(m), 1)
     ax.imshow(np.where(m > 0, m, np.nan), aspect="auto", cmap="Reds", vmin=0, vmax=vmax)
-    small = len(keys) > 20
+    small = len(months) > 16
+    fs = 9 if small else 11
     for i in range(m.shape[0]):
         for j in range(m.shape[1]):
             if m[i, j] > 0:
                 ax.text(j, i, f"{m[i, j]:.0f}" if m[i, j] >= 0.5 else "<1", ha="center", va="center",
-                        fontsize=8 if small else 11,
-                        color="white" if m[i, j] > 0.6 * vmax else "black")
-    for j, t in enumerate(total):  # total failure rate on top
-        ax.text(j, -0.75, f"{t:.0f}", ha="center", va="bottom", fontsize=8 if small else 11, color="#333333",
-                fontweight="bold")
+                        fontsize=fs, color="white" if m[i, j] > 0.6 * vmax else "black")
+    for j, t in enumerate(total):  # total failure rate per month
+        ax.text(j, -0.75, f"{t:.0f}", ha="center", va="bottom", fontsize=fs, color="#333333", fontweight="bold")
     ax.text(-0.6, -0.75, "all:", ha="right", va="bottom", fontsize=10, color="#333333")
     ax.set_yticks(range(len(cats)))
     ax.set_yticklabels(cats, fontsize=12)
-    ax.set_xticks(range(len(keys)))
-    ax.set_xticklabels([f"{nm} ({sizes[k]})" for nm, k in zip(names, keys)], rotation=60 if small else 30,
-                       ha="right", fontsize=9 if small else 12)
-    ax.set_xticks(np.arange(len(keys) + 1) - 0.5, minor=True)
+    ax.set_xticks(range(len(months)))
+    ax.set_xticklabels([(p.strftime("%b\n%Y") if (k == 0 or p.month == 1) else p.strftime("%b")) + f"\n({sizes[p]})"
+                        for k, p in enumerate(months)], fontsize=fs)
+    ax.set_xticks(np.arange(len(months) + 1) - 0.5, minor=True)
     ax.set_yticks(np.arange(len(cats) + 1) - 0.5, minor=True)
     ax.grid(which="minor", color="white", linewidth=1.5)
     ax.tick_params(which="minor", length=0)
-    ax.set_ylim(len(cats) - 0.5, -2.0 if by == "batch" else -1.4)
-    if by == "batch":  # vendor separators and names
-        vs = [vendor(k) for k in keys]
-        for j in range(1, len(vs)):
-            if vs[j] != vs[j - 1]:
-                ax.axvline(j - 0.5, color="black", linewidth=2)
-        start = 0
-        for j in range(1, len(vs) + 1):
-            if j == len(vs) or vs[j] != vs[start]:
-                ax.text((start + j - 1) / 2, -1.45, vs[start], ha="center", va="bottom", fontsize=13,
-                        fontweight="bold")
-                start = j
-    ax.set_xlabel(xlabel)
-    _save(fig, out, DENOM_NOTE + f" Cell = % of the column's denominator failing with that category (each module "
-          f"counted once); top row = all failures. Columns with ≥ {min_n} modules; (n) = denominator.", stamp=True)
+    ax.set_ylim(len(cats) - 0.5, -1.4)
+    ax.set_xlabel("Month assembled (n = denominator)")
+    _save(fig, out, DENOM_NOTE + " Cell = % of the month's denominator failing with that category (each module "
+          f"counted once); top row = all failures.\nMonths with ≥ {MIN_MONTH_N} modules. Recent months are mostly "
+          "modules that finished quickly.", stamp=True)
 
 
 def plot_cuts(df: pd.DataFrame, label: str, out: str) -> None:
@@ -343,11 +317,10 @@ def plot_cuts(df: pd.DataFrame, label: str, out: str) -> None:
           "outcomes and left out. 'Only reason' = the module would be Loadable without this cut.")
 
 
-def make_all(df: pd.DataFrame, label: str, suffix: str, order: list[str], colors: dict[str, str],
-             by: str) -> None:
+def make_all(df: pd.DataFrame, label: str, suffix: str, order: list[str], colors: dict[str, str]) -> None:
     plot_pareto(df, label, f"yield_drivers_pareto{suffix}.png", colors)
     plot_trend(df, label, f"yield_drivers_trend{suffix}.png", order, colors)
-    plot_source(df, label, f"yield_drivers_source{suffix}.png", order, by)
+    plot_by_month(df, label, f"yield_drivers_by_month{suffix}.png", order)
     plot_cuts(df, label, f"yield_drivers_cuts{suffix}.png")
 
 
@@ -357,10 +330,10 @@ def main() -> None:
     order, colors = category_colors(df)
     print(f"Denominator {len(df)}; failed {int(df['_cat'].notna().sum())}")
     print(df["_cat"].value_counts().to_string())
-    make_all(df, "All clusters", "", order, colors, by="batch")
+    make_all(df, "All clusters", "", order, colors)
     for code, short in sorted(SHORT.items()):
         sub = df[df["MODULE.cluster_code"] == code]
-        make_all(sub, short.replace("_", " "), f"_{short}", order, colors, by="site")
+        make_all(sub, short.replace("_", " "), f"_{short}", order, colors)
 
 
 if __name__ == "__main__":
