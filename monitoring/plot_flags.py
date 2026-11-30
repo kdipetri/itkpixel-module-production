@@ -40,12 +40,14 @@ def _graveyard_date(stages):
 
 
 def create_graveyard_flags_by_month(df, base_path, title='All Clusters — Quads', data_date=None,
-                                    when='assembly', fraction=False):
+                                    when='assembly', fraction=False, denom_dates=None):
     """Heatmap of BAD flag category vs. month for GRAVEYARD modules.
     when='assembly': month assembled (MODULE.cts).
     when='graveyard': month moved to GRAVEYARD (latest GRAVEYARD sign-off); adds a
     'No BAD category flag' row so the column totals add up.
-    fraction=True: cell = % of that month's GRAVEYARD modules with a flag in the category."""
+    fraction=True: cell = % of the modules *completed* that month (the yield denominator: Final
+    Cold, Unhappy, Graveyard or stuck, dated as in the cumulative yield plots) that went to
+    GRAVEYARD with a flag in the category. denom_dates: Series serial number -> completion date."""
     gy = df[df['MODULE.currentStage_code'].str.endswith('GRAVEYARD', na=False)]
     if gy.empty:
         return
@@ -63,6 +65,12 @@ def create_graveyard_flags_by_month(df, base_path, title='All Clusters — Quads
         for c in cs:
             counts.loc[c, mo] += 1
     per_month = month.value_counts().reindex(months, fill_value=0)
+    if fraction:
+        if denom_dates is None:
+            return
+        d = denom_dates[denom_dates.index.isin(df['MODULE.serialNumber'])]
+        d = pd.to_datetime(d, utc=True).dt.tz_localize(None).dt.to_period('M')
+        n_done = d.value_counts().reindex(months, fill_value=0)
 
     # The GRAVEYARD-month version sits in the website's Bad Flags grid next to 10x5.5 plots,
     # so it uses the same size (and smaller fonts); the assembly-month version keeps 14x6.
@@ -71,7 +79,8 @@ def create_graveyard_flags_by_month(df, base_path, title='All Clusters — Quads
     fig, ax = plt.subplots(figsize=(10, 5.5) if compact else (14, 6))
     data = counts.to_numpy().astype(float)
     if fraction:
-        data = 100 * data / np.where(per_month.to_numpy() > 0, per_month.to_numpy(), 1)
+        data = 100 * data / np.where(n_done.to_numpy() > 0, n_done.to_numpy(), np.nan)
+        data = np.nan_to_num(data)
     # sqrt scale so a single bulk month (e.g. a cell-isolation batch) doesn't wash out the rest
     norm = PowerNorm(gamma=0.5, vmin=0, vmax=data.max() * 1.15)
     ax.imshow(np.where(data > 0, data, np.nan), cmap='Reds', aspect='auto', norm=norm)
@@ -85,11 +94,13 @@ def create_graveyard_flags_by_month(df, base_path, title='All Clusters — Quads
     # Row totals on the right, graveyard modules per assembly month on top
     for i, row in enumerate(rows):
         tot = counts.loc[row].sum()
-        ax.text(len(months) - 0.3, i, f'{100 * tot / max(len(gy), 1):.0f}%' if fraction else f'{tot:,}',
-                ha='left', va='center', fontsize=fs(10, 8.5))
+        txt = f'{100 * tot / max(n_done.sum(), 1):.1f}%' if fraction else f'{tot:,}'
+        ax.text(len(months) - 0.3, i, txt, ha='left', va='center', fontsize=fs(10, 8.5))
     for j, n in enumerate(per_month):
-        ax.text(j, -0.75, n, ha='center', va='bottom', fontsize=fs(9, 7.5), color='dimgray')
-    ax.text(len(months) - 0.3, -0.75, f'{len(gy):,}', ha='left', va='bottom', fontsize=fs(10, 8.5), color='dimgray')
+        top = (f'{100 * n / n_done.iloc[j]:.0f}%' if n_done.iloc[j] else '') if fraction else n
+        ax.text(j, -0.75, top, ha='center', va='bottom', fontsize=fs(9, 7.5), color='dimgray')
+    top_all = f'{100 * len(gy) / max(n_done.sum(), 1):.0f}%' if fraction else f'{len(gy):,}'
+    ax.text(len(months) - 0.3, -0.75, top_all, ha='left', va='bottom', fontsize=fs(10, 8.5), color='dimgray')
 
     ax.set_yticks(range(len(rows)), rows, fontsize=fs(12, 10))
     ax.set_xticks(range(len(months)), [f'{p.month}/{p.year}' for p in months], rotation=45, ha='right', fontsize=fs(11, 9))
@@ -100,16 +111,18 @@ def create_graveyard_flags_by_month(df, base_path, title='All Clusters — Quads
     ax.tick_params(which='minor', length=0)
     ax.set_ylim(len(rows) - 0.5, -1.4)
     ax.set_xlabel('Month Moved to GRAVEYARD' if by_gy else 'Month Assembled')
-    ax.set_title(f'BAD Flags for GRAVEYARD Modules ({title})' + (' — % of month' if fraction else ''),
+    ax.set_title(f'BAD Flags for GRAVEYARD Modules ({title})' + (' — % of completed' if fraction else ''),
                  loc='left', fontsize=16, pad=12)
-    note = ('top row: GRAVEYARD modules per month; right: row totals' +
-            (' (% of all)\ncell = % of that month\'s GRAVEYARD modules; ' if fraction else '\n') +
-            'a module with flags in several categories is counted in each')
+    note = (('cell / top row = % of the modules completed that month (Final Cold, Unhappy, Graveyard or stuck)\n'
+             'that went to GRAVEYARD (with that flag); right: % of all completed; ') if fraction else
+            'top row: GRAVEYARD modules per month; right: row totals\n') + \
+        'a module with flags in several categories is counted in each'
+
     if compact:  # no room beside the title: note at the bottom left, opposite the data stamp
         fig.text(0.01, 0.01, note, ha='left', va='bottom', fontsize=8, color='dimgray')
     else:
         ax.text(1.0, 1.01, note, transform=ax.transAxes, ha='right', va='bottom', fontsize=9, color='dimgray')
-    fig.tight_layout()
+    fig.tight_layout(rect=(0, 0.06, 1, 1) if compact else None)  # room for the footnote
     add_data_timestamp(fig, data_date)
     fig.savefig(base_path)
     plt.close(fig)

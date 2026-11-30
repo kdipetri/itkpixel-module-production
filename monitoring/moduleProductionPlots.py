@@ -1,3 +1,4 @@
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
 import matplotlib.pyplot as plt
@@ -221,6 +222,18 @@ def triplet_modules_last_month_by_site(df_cluster):
     return result.fillna(0).astype(int).sort_index()
 
 
+def _completion_dates():
+    """Serial number -> completion date of every quad in the yield denominator (Final Cold /
+    Unhappy / Graveyard / stuck), dated as in the cumulative yield plots; None without the
+    graded parquet."""
+    from itkprod.grading import PARQUET, load_quads
+    if not Path(PARQUET).exists():
+        return None
+    from plot_yield_evolution import prepare_denom
+    denom = prepare_denom(load_quads()[0])
+    return pd.Series(denom["_date"].to_numpy(), index=denom["MODULE.serialNumber"].to_numpy()).dropna()
+
+
 def main():
     module_df, bm_df_raw, flex_df_raw, data_date = load_data()
     module_df, bm_df, flex_df = filter_components(module_df, bm_df_raw, flex_df_raw)
@@ -277,8 +290,10 @@ def main():
                                    title="All Clusters — Quads", data_date=data_date, fraction=True, freq='Q')
     create_graveyard_flags_by_month(quad_df, f"{PLOTS}/graveyard_bad_flags_by_graveyard_month.png",
                                     title="All Clusters — Quads", data_date=data_date, when='graveyard')
+    denom_dates = _completion_dates()  # yield denominator, dated by completion (for "% of completed")
     create_graveyard_flags_by_month(quad_df, f"{PLOTS}/graveyard_bad_flags_by_graveyard_month_fraction.png",
-                                    title="All Clusters — Quads", data_date=data_date, when='graveyard', fraction=True)
+                                    title="All Clusters — Quads", data_date=data_date, when='graveyard', fraction=True,
+                                    denom_dates=denom_dates)
     # Per cluster (colours fixed by the all-cluster data via ref=quad_df)
     for cluster in CLUSTERS:
         df_cluster = quad_df[quad_df['MODULE.cluster_code'] == cluster]
@@ -293,7 +308,8 @@ def main():
         create_graveyard_flags_by_month(df_cluster, f"{PLOTS}/graveyard_bad_flags_by_graveyard_month_{cluster}.png",
                                         title=title, data_date=data_date, when='graveyard')
         create_graveyard_flags_by_month(df_cluster, f"{PLOTS}/graveyard_bad_flags_by_graveyard_month_fraction_{cluster}.png",
-                                        title=title, data_date=data_date, when='graveyard', fraction=True)
+                                        title=title, data_date=data_date, when='graveyard', fraction=True,
+                                        denom_dates=denom_dates)
         create_graveyard_flags_monthly(df_cluster, f"{PLOTS}/graveyard_bad_flags_monthly_{cluster}.png", **kw)
         create_graveyard_flags_monthly(df_cluster, f"{PLOTS}/graveyard_bad_flags_quarterly_{cluster}.png", freq='Q', **kw)
     create_batch_duration_plot(quad_df, CLUSTERS, str(PLOTS), data_date=data_date)
