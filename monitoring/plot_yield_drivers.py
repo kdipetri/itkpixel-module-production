@@ -27,7 +27,6 @@ import pandas as pd
 import seaborn as sns
 
 from analyze_quad_yield import YELLOW_BLOB_COL, add_yellow_failure_blob
-from plot_flags import _TO_GROUP, _flag_categories
 from itkprod.grading import (
     FAILURE_PRIORITY,
     FC_DATE_COL,
@@ -57,7 +56,9 @@ _STAGE_PREFIX = re.compile(r"^(MODULE/[A-Z_]+|BAREMODULERECEPTION)\.")
 
 NONEL_TESTS = "Non-electrical tests"
 BAD_FLAG = "BAD flag"
-UG_NO_TEST = "Unhappy/Graveyard, no failed test"  # split by BAD flag group in prepare()
+UG_NO_TEST = "Unhappy/Graveyard, no failed test"  # renamed in prepare()
+GRAVEYARD = "Graveyard"
+UNHAPPY_NO_TEST = "Unhappy, no failed test"
 
 
 def _category(row) -> str | None:
@@ -158,13 +159,6 @@ def _fix_iv(blob: str | None, is_ug: bool) -> str | None:
     return json.dumps(out if real else {"_missing": {"reason": "data_unavailable"}})
 
 
-def _removed_label(flags) -> str:
-    groups = {_TO_GROUP.get(c, c) for c in _flag_categories(flags)}
-    if len(groups) > 1:
-        return "Removed: multiple BAD flags"
-    return f"Removed: {next(iter(groups))}" if groups else "Removed: no BAD flag"
-
-
 OUTCOMES = [  # (key, label) in stacking order; colours from FC_UG_COLORS
     ("fc", "Final Cold or later"),
     ("unhappy_complete", "Unhappy complete"),
@@ -188,10 +182,10 @@ def prepare(denom: pd.DataFrame) -> pd.DataFrame:
     outcome[denom[STUCK_COL]] = "stuck"
     denom["_outcome"] = outcome
     denom["_cat"] = denom.apply(_category, axis=1)
-    # Modules removed (Unhappy/Graveyard) without any failed test: label by their BAD flag group
-    # (same groups as the Graveyard Modules tab).
-    untested = denom["_cat"] == UG_NO_TEST
-    denom.loc[untested, "_cat"] = denom.loc[untested, "MODULE.flags"].map(_removed_label)
+    # Every failed Graveyard module is one category (the Graveyard Modules tab has the detail);
+    # Unhappy modules without any failed test are another.
+    denom.loc[denom["_cat"].notna() & (denom["_outcome"] == "graveyard"), "_cat"] = GRAVEYARD
+    denom.loc[denom["_cat"] == UG_NO_TEST, "_cat"] = UNHAPPY_NO_TEST
     denom["_cuts"] = [set() if (c is None or c == STUCK) else _cuts(b)
                       for c, b in zip(denom["_cat"], denom[YELLOW_BLOB_COL])]
     denom["_init"] = denom["MODULE.stages"].apply(
@@ -203,7 +197,7 @@ def prepare(denom: pd.DataFrame) -> pd.DataFrame:
 def category_colors(df: pd.DataFrame) -> tuple[list[str], dict[str, str]]:
     """Categories in descending all-cluster loss order (fixed colours for every plot)."""
     order = df["_cat"].dropna().value_counts().index.tolist()
-    special = {STUCK: "#9575cd", "Removed: no BAD flag": "#3d3d3a", "Missing data only": "#c3c2b7",
+    special = {STUCK: "#9575cd", GRAVEYARD: "#888888", UNHAPPY_NO_TEST: "#3d3d3a", "Missing data only": "#c3c2b7",
                UNCLASSIFIED: "#e0e0e0"}
     import itertools
     palette = itertools.cycle(sns.color_palette("tab20", 20).as_hex() + sns.color_palette("tab20b", 20).as_hex())
@@ -281,7 +275,7 @@ def plot_pareto(df: pd.DataFrame, label: str, out: str, colors: dict[str, str]) 
               title="Module outcome", title_fontsize=LEGEND_FONTSIZE - 4)
     _save(fig, out, DENOM_NOTE + " Each failed module is counted once, under its highest-priority failing "
           "test; bars stacked by the module's outcome.\nA missing IV test (module left the flow before Final "
-          "Warm/Cold) is missing data, not an IV failure. 'Removed: …' = Unhappy/Graveyard without any failed test, by BAD flag group.\n"
+          "Warm/Cold) is missing data, not an IV failure. All Graveyard modules = 'Graveyard' (details: Graveyard Modules tab).\n"
           "Bar labels: yield loss in percentage points (modules).",
           stamp=True)
 
