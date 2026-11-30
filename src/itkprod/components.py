@@ -82,6 +82,15 @@ def filter_components(module_df, bm_df, flex_df):
         ('BAREMODULERECEPTION', 'MODULE/INIT', 'MODULE/ASSEMBLY'),
         bm_df['BARE_MODULE.currentLocation_code'],
     )
+    # A bare module that is already in a module belongs to that module's cluster. The
+    # location rule above falls back to the current location, which for shipped modules is
+    # e.g. the loading site (RAL), only listed in catch-all entries of cluster_maps_MODULE.json.
+    parent_cluster = {}
+    for col in ['BARE_MODULE_0.serialNumber', 'BARE_MODULE_1.serialNumber', 'BARE_MODULE_2.serialNumber']:
+        parent_cluster.update(zip(module_df[col], module_df['MODULE.cluster_code']))
+    from_parent = bm_df['BARE_MODULE.serialNumber'].map(parent_cluster)
+    has_parent = from_parent.notna()
+    bm_df.loc[has_parent, 'BARE_MODULE.cluster_code'] = from_parent[has_parent]
 
     flex_df = flex_df[
         (flex_df['PCB.type_code'] == 'QUAD_PCB') &
