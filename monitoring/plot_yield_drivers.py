@@ -312,7 +312,7 @@ def plot_trend(df: pd.DataFrame, label: str, out: str, order: list[str], colors:
     ax.set_xlabel("Quarter of assembly")
     ax.set_ylabel("Failed modules (% of denominator)")
     ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0f}%"))
-    ax.set_ylim(0, max(bottom.max(), 1) * 1.12)
+    ax.set_ylim(0, 100)
     ax.xaxis.grid(False)
     ax.text(0.99, 0.97, f"Data: {data_date_str()}", transform=ax.transAxes, ha="right", va="top",
             fontsize=11, color="gray")
