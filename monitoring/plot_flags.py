@@ -319,7 +319,7 @@ def create_graveyard_flags_monthly(df, base_path, title='All Clusters — Quads'
                       rotation_mode='anchor', fontsize=11)
         ax.set_xlabel('Month Assembled')
     ax.grid(axis='x', visible=False)
-    ax.set_ylim(0, max(bottom.max(), 1e-9) * 1.05)
+    ax.set_ylim(0, 1.0 if fraction else max(bottom.max(), 1e-9) * 1.05)  # fractions: fixed 0-100%
     # Legend lists the top of the stack first
     legend_kw = dict(fontsize=11, loc='upper left', bbox_to_anchor=(1.01, 1.0), reverse=True)
     legend = _legend_with_counts(ax, counts, **legend_kw)
