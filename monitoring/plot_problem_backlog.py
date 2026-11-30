@@ -15,15 +15,14 @@ Categories (from each module's stage history; a stage timestamp is a sign-off):
   2. web/plots/problem_backlog_by_cluster.png  — current backlog per cluster, with % of
      the cluster's assembled quads and median days waiting.
   1b. web/plots/problem_backlog_monthly.png   — same, as stacked bars at each month end.
-  3. web/plots/problem_backlog_stages.png      — heatmaps (stage x cluster): where stuck
-     modules sit now, and the last sign-off before currently-Unhappy-early modules
-     were pulled.
+  3. web/plots/problem_backlog_{stuck,uh_early}_by_month.png — heatmaps (stage x month):
+     stuck modules by the stage they sit at vs. the month they became stuck, and
+     Unhappy-early modules by their last sign-off before Unhappy vs. the month moved.
   3b. web/plots/problem_backlog_stages_1d.png — stacked bars per stage (pipeline order):
      stuck at that stage + Unhappy by last sign-off before Unhappy.
 
-Per cluster (suffix _<CLUSTER>, e.g. problem_backlog_over_time_UK.png): the same five plots
-restricted to that cluster's modules, with the by-cluster and stage x cluster plots broken
-down by site instead (site = where the module currently is, MODULE.currentLocation_code).
+Per cluster (suffix _<CLUSTER>, e.g. problem_backlog_over_time_UK.png): the same plots
+restricted to that cluster's modules, with the by-cluster plot broken down by site instead (site = where the module currently is, MODULE.currentLocation_code).
 CERN_JAPAN gets its own plots here; in the all-cluster plots it is shown under Japan.
 """
 
@@ -171,12 +170,16 @@ def current_backlog(info: pd.DataFrame, hist: list, ref: pd.Timestamp) -> pd.Dat
         last_code, last_t = h[-1]
         if s == "stuck":
             stage, waiting = last_code, (ref - last_t).days
+            # became stuck when both the age and the idle threshold were passed
+            since = max(info.at[idx, "init"] + pd.Timedelta(days=STUCK_MIN_AGE_DAYS),
+                        last_t + pd.Timedelta(days=STUCK_MIN_IDLE_DAYS))
         else:  # Unhappy: waiting since the Unhappy sign-off; stage = sign-off before it
             stage = h[-2][0] if len(h) > 1 else None
             waiting = (ref - last_t).days
-        rows.append({"idx": idx, "cat": s, "stage": stage, "waiting": waiting,
+            since = last_t
+        rows.append({"idx": idx, "cat": s, "stage": stage, "waiting": waiting, "since": since,
                      "cluster": info.at[idx, "cluster"], "site": info.at[idx, "site"]})
-    cols = ["idx", "cat", "stage", "waiting", "cluster", "site"]
+    cols = ["idx", "cat", "stage", "waiting", "since", "cluster", "site"]
     return pd.DataFrame(rows, columns=cols).set_index("idx")
 
 
@@ -233,53 +236,77 @@ def plot_by_group(info: pd.DataFrame, cur: pd.DataFrame, group: str = "cluster",
     print(tab.assign(waiting_median=wait.round(0)).rename(index=lambda c: "All" if c == "ALL" else _label(c)).to_string())
 
 
-def plot_stages(cur: pd.DataFrame, group: str = "cluster", label: str = "All Clusters", suffix: str = "") -> None:
-    """Heatmaps stage x cluster (or stage x site)."""
-    if cur.empty:
+HEATMAPS = {  # cat -> (file stem, title, y meaning, x meaning)
+    "stuck":    ("stuck_by_month", "stuck modules",
+                 "Stage the module is stuck at", "Month the module became stuck"),
+    "uh_early": ("uh_early_by_month", "pulled to Unhappy early",
+                 "Last sign-off before Unhappy", "Month moved to Unhappy"),
+}
+
+
+def plot_stage_vs_month(cur: pd.DataFrame, cat: str, ref: pd.Timestamp,
+                        label: str = "All Clusters", suffix: str = "") -> None:
+    """Heatmap: stage (pipeline order) x month the module entered this backlog category
+    (became stuck / moved to Unhappy without a Final Cold sign-off)."""
+    stem, what, ylab, xlab = HEATMAPS[cat]
+    sub = cur[(cur.cat == cat) & cur.stage.notna()]
+    out = f"{PLOTS}/problem_backlog_{stem}{suffix}.png"
+    if sub.empty:  # placeholder, so the website shows a message instead of a broken image
+        sns.set_theme(style="white", context="talk")
+        fig, ax = plt.subplots(figsize=(16, 10), constrained_layout=True)
+        ax.set_axis_off()
+        ax.set_title(f"{label} - Quads: {what} by stage and month  (n=0)", fontsize=22, pad=12)
+        ax.text(0.5, 0.5, f"No {what} in the current backlog", ha="center", va="center",
+                fontsize=24, color="gray", transform=ax.transAxes)
+        fig.text(0.99, 0.01, f"Data: {data_date_str()}", ha="right", va="bottom", fontsize=11, color="gray")
+        fig.savefig(out, dpi=150, bbox_inches="tight")
+        plt.close(fig)
         return
-    clusters = cur[group].value_counts().index.tolist()
-    panels = [("stuck", "Stuck: current stage"), ("uh_early", "Pulled to Unhappy early: last sign-off before")]
-    mats = []
-    for cat, _ in panels:
-        sub = cur[cur.cat == cat]
-        m = pd.crosstab(sub.stage, sub[group]).reindex(columns=clusters, fill_value=0)
-        mats.append((sub, m))
-    stages = [s for s in STAGE_ORDER if any(s in m.index for _, m in mats)]
-    stages += sorted({s for _, m in mats for s in m.index} - set(stages))
+    month = pd.to_datetime(sub.since, utc=True).dt.tz_localize(None).dt.to_period("M")
+    months = pd.period_range(month.min(), ref.tz_localize(None).to_period("M"), freq="M")
+    stages = [st for st in STAGE_ORDER + POST_FC_ORDER if st in set(sub.stage)]
+    stages += sorted(set(sub.stage) - set(stages))
+    m = pd.crosstab(sub.stage, month).reindex(index=stages, columns=months, fill_value=0)
+    data = m.to_numpy(dtype=float)
 
     sns.set_theme(style="white", context="talk")
-    fig, axes = plt.subplots(1, 2, figsize=(22, 0.62 * max(len(stages), 3) + 3.5), constrained_layout=True, sharey=True)
-    fig.suptitle(f"{label} - Quads: where problem modules leave the flow" + ("" if group == "cluster" else ", by site"),
-                 fontsize=24)
-    for ax, (cat, title), (sub, m) in zip(axes, panels, mats):
-        m = m.reindex(index=stages, fill_value=0)
-        m["All"] = m.sum(axis=1)
-        med = sub.groupby("stage").waiting.median().reindex(stages)
-        data = m.to_numpy(dtype=float)
-        vmax = max(m.drop(columns="All").to_numpy().max(initial=0), 1)
-        im = ax.imshow(np.where(data > 0, data, np.nan), aspect="auto", cmap="YlOrRd", vmin=0, vmax=vmax)
-        for i in range(data.shape[0]):
-            for j in range(data.shape[1]):
-                if data[i, j]:
-                    ax.text(j, i, int(data[i, j]), ha="center", va="center", fontsize=13,
-                            color="white" if data[i, j] > 0.6 * vmax else "black",
-                            fontweight="bold" if j == data.shape[1] - 1 else None)
-        ax.axvline(data.shape[1] - 1.5, color="#555555", linewidth=1.2)
-        ax.set_xticks(range(data.shape[1]))
-        ax.set_xticklabels([_label(c) for c in m.columns[:-1]] + ["All"], rotation=45, ha="right", fontsize=14)
-        ax.set_yticks(range(len(stages)))
-        ax.set_yticklabels([s.replace("MODULE/", "") for s in stages], fontsize=14)
-        for i, v in enumerate(med):
-            if pd.notna(v):
-                ax.text(data.shape[1] - 0.45, i, f" {v:.0f} d", va="center", ha="left", fontsize=12, color="#555555")
-        ax.set_title(f"{title}  (n={len(sub)})", fontsize=17)
-        ax.set_xlim(-0.5, data.shape[1] + 0.4)
-    axes[0].set_ylabel("Stage (pipeline order)")
-    fig.text(0.01, -0.02,
-             "Counts of modules in the current backlog. Grey numbers right of 'All': median days waiting "
-             "(since last stage change for Stuck, since the Unhappy sign-off for Unhappy).",
+    # Fixed size so the stuck and Unhappy-early heatmaps line up side by side on the website
+    fig, ax = plt.subplots(figsize=(16, 10), constrained_layout=True)
+    vmax = max(data.max(), 1)
+    ax.imshow(np.where(data > 0, data, np.nan), aspect="auto", cmap="YlOrRd", vmin=0, vmax=vmax)
+    for i in range(data.shape[0]):
+        for j in range(data.shape[1]):
+            if data[i, j]:
+                ax.text(j, i, int(data[i, j]), ha="center", va="center", fontsize=12,
+                        color="white" if data[i, j] > 0.6 * vmax else "black")
+    for i, n in enumerate(data.sum(axis=1)):  # row totals
+        ax.text(data.shape[1] - 0.3, i, f"{int(n)}", ha="left", va="center", fontsize=13, fontweight="bold")
+    for j, n in enumerate(data.sum(axis=0)):  # column totals
+        if n:
+            ax.text(j, -0.75, f"{int(n)}", ha="center", va="bottom", fontsize=12, color="dimgray")
+    ax.text(data.shape[1] - 0.3, -0.75, f"{int(data.sum())}", ha="left", va="bottom", fontsize=13,
+            color="dimgray", fontweight="bold")
+    ax.set_xticks(range(len(months)))
+    ax.set_xticklabels([p.strftime("%b\n%Y") if (k == 0 or p.month == 1) else p.strftime("%b") for k, p in enumerate(months)],
+                       fontsize=13)
+    ax.set_yticks(range(len(stages)))
+    ax.set_yticklabels([st.replace("MODULE/", "") for st in stages], fontsize=14)
+    ax.set_xticks(np.arange(len(months) + 1) - 0.5, minor=True)
+    ax.set_yticks(np.arange(len(stages) + 1) - 0.5, minor=True)
+    ax.grid(which="minor", color="white", linewidth=2)
+    ax.tick_params(which="minor", length=0)
+    ax.set_xlim(-0.5, len(months) + 0.2)
+    ax.set_ylim(len(stages) - 0.5, -1.4)
+    ax.set_xlabel(xlab)
+    ax.set_ylabel(ylab)
+    ax.set_title(f"{label} - Quads: {what} by stage and month  (n={len(sub)})", fontsize=22, pad=12)
+    fig.text(0.99, -0.02, f"Data: {data_date_str()}", ha="right", va="top", fontsize=11, color="gray")
+    note = ("Current backlog only. Became stuck = the later of assembly + "
+            f"{STUCK_MIN_AGE_DAYS} d and last stage change + {STUCK_MIN_IDLE_DAYS} d."
+            if cat == "stuck" else
+            "Current backlog only: modules now Unhappy that had no Final Cold sign-off before Unhappy.")
+    fig.text(0.01, -0.02, note + " Top row: modules per month; right: per stage.",
              ha="left", va="top", fontsize=12, color="#444444")
-    out = f"{PLOTS}/problem_backlog_stages{suffix}.png"
     fig.savefig(out, dpi=150, bbox_inches="tight")
     plt.close(fig)
     print(f"Saved: {out}")
@@ -412,7 +439,8 @@ def main() -> None:
     plot_monthly(info, hist, ref)
     cur = current_backlog(info, hist, ref)
     plot_by_group(info, cur, "cluster")
-    plot_stages(cur, "cluster")
+    for cat in HEATMAPS:
+        plot_stage_vs_month(cur, cat, ref)
     plot_stage_1d(cur)
 
     # Per cluster (CERN_JAPAN separately), broken down by current site
@@ -429,7 +457,8 @@ def main() -> None:
         plot_over_time(sub_info, sub_hist, ref, label, suffix)
         plot_monthly(sub_info, sub_hist, ref, label, suffix)
         plot_by_group(sub_info, sub_cur, "site", label, suffix)
-        plot_stages(sub_cur, "site", label, suffix)
+        for cat in HEATMAPS:
+            plot_stage_vs_month(sub_cur, cat, ref, label, suffix)
         plot_stage_1d(sub_cur, label, suffix)
 
 
