@@ -17,13 +17,15 @@ next to this repo (`../module-grading`, or set `MODULE_GRADING_DIR`).
 
 ```bash
 make data          # download parquet exports to data/ (log in to CERN in Chrome first)
-make grade         # grade modules (module-grading working tree) -> data/graded.parquet       (~20 min)
-make grade-v100    # grade with module-grading v1.0.0           -> data/graded_v1.0.0.parquet
+make grade-all     # both gradings in parallel (~8 min):
+                   #   module-grading working tree -> data/graded.parquet
+                   #   module-grading v1.0.0       -> data/graded_v1.0.0.parquet
+                   # (or one at a time: make grade / make grade-v100)
 make website       # web/plots/, web/inventory/, inventory tables injected into web/index.html
 make publish       # rsync web/ to EOS (needs `kinit kdipetri@CERN.CH`)
 ```
 
-`make all` = data + grade + grade-v100 + website. `make pcb-data` refreshes the PCB shipment
+`make all` = data + grade-all + website. `make pcb-data` refreshes the PCB shipment
 cache (`cache/pcb_data.json`) from the ITk PDB for the Flexes page.
 
 ## Layout

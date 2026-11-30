@@ -1,7 +1,7 @@
 # ITk pixel module production monitoring.
 #
 #   make website    plots + inventory + yield plots into web/   (uses existing data/)
-#   make all        data -> grade -> website
+#   make all        data -> grade-all (both gradings in parallel) -> website
 #   make publish    sync web/ to the CERN EOS website (needs `kinit kdipetri@CERN.CH`)
 #
 # Studies are run individually, e.g.  python3 studies/yield/plot_problem_backlog.py
@@ -14,21 +14,22 @@ export MPLBACKEND := Agg
 
 M := monitoring
 
-.PHONY: help all data grade grade-v100 pcb-data website plots inventory yield publish clean-web
+.PHONY: help all data grade grade-v100 grade-all pcb-data website plots inventory yield publish clean-web
 
 help:
 	@echo "make data        download parquet exports to data/ (needs CERN SSO login in Chrome)"
 	@echo "make grade       grade modules with ../module-grading -> data/graded.parquet"
 	@echo "make grade-v100  grade with module-grading v1.0.0 -> data/graded_v1.0.0.parquet"
+	@echo "make grade-all   grade + grade-v100 in parallel (~8 min, ~1 GB each)"
 	@echo "make pcb-data    refresh cache/pcb_data.json from the ITk PDB (itkdb credentials)"
 	@echo "make plots       production plots -> web/plots/"
 	@echo "make inventory   inventory tables -> web/index.html, web/inventory/"
 	@echo "make yield       yield plots from the graded parquet -> web/plots/"
 	@echo "make website     plots + inventory + yield"
-	@echo "make all         data + grade + grade-v100 + website"
+	@echo "make all         data + grade-all + website"
 	@echo "make publish     sync web/ to EOS"
 
-all: data grade grade-v100 website
+all: data grade-all website
 
 # ── inputs ───────────────────────────────────────────────────────────────────
 data:
@@ -39,6 +40,10 @@ grade:
 
 grade-v100:
 	$(PYTHON) $(M)/grade.py --ref v1.0.0
+
+# Both gradings at once (each needs ~1 GB with the column-pruned input)
+grade-all:
+	$(MAKE) -j2 grade grade-v100
 
 pcb-data:
 	$(PYTHON) $(M)/preprocess_pcb.py

@@ -31,8 +31,9 @@ The yield scripts came from the former `../grading_scripts/` directory (merged 2
 
 ```bash
 make data         # monitoring/download_parquets.py -> data/*.parquet (CERN SSO cookies from Chrome)
-make grade        # monitoring/grade.py -> data/graded.parquet, using ../module-grading working tree (~20 min)
+make grade        # monitoring/grade.py -> data/graded.parquet, using ../module-grading working tree (~8 min)
 make grade-v100   # monitoring/grade.py --ref v1.0.0 -> data/graded_v1.0.0.parquet (code + config from that tag)
+make grade-all    # grade + grade-v100 in parallel (~8 min total, ~1 GB each); used by make all
 make pcb-data     # monitoring/preprocess_pcb.py -> cache/pcb_data.json (ITk PDB via itkdb)
 make plots        # moduleProductionPlots, plot_triplet_cumulative, plot_flex_status, analysis_pcb -> web/plots/
 make inventory    # make_inventory -> web/index.html tables + web/inventory/*.csv
