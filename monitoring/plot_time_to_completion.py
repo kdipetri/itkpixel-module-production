@@ -272,7 +272,8 @@ def plot_km(df: pd.DataFrame) -> None:
 
 
 def _breakdown_plot(rows: list[tuple[str, pd.Series, dict, int]], names: list[str], title: str,
-                    out_name: str, note: str, figsize=FIGSIZE, xlabel: str = "Days from assembly to completion") -> None:
+                    out_name: str, note: str, figsize=FIGSIZE, xlabel: str = "Days from assembly to completion",
+                    out_dir=PLOTS) -> None:
     """Horizontal bars, one per row = (label, per-module days, {group: mean days}, n).
     Bar length = median days; split by each group's share of the mean; whisker to p90."""
     colors = dict([(g, col) for g, _, col in STAGE_GROUPS] + [SHIPPING])
@@ -322,7 +323,7 @@ def _breakdown_plot(rows: list[tuple[str, pd.Series, dict, int]], names: list[st
     fig.legend([handles[k] for k in keep], [labels[k] for k in keep], loc="outside right center",
                fontsize=LEGEND_FONTSIZE - 3, framealpha=0.9)
     fig.text(0.01, -0.02, note, ha="left", va="top", fontsize=11, color="#444444", linespacing=1.4)
-    out = f"{PLOTS}/{out_name}"
+    out = f"{out_dir}/{out_name}"
     fig.savefig(out, dpi=150, bbox_inches="tight")
     plt.close(fig)
     print(f"Saved: {out}")
@@ -358,9 +359,11 @@ def plot_stages(df: pd.DataFrame, group: str = "cluster", label: str = "",
                     + STAGE_NOTE, figsize=FIGSIZE if group != "cluster" else (15, 9))
 
 
-def plot_by_site_visited(df: pd.DataFrame, label: str, out_name: str) -> None:
+def plot_by_site_visited(df: pd.DataFrame, label: str, out_name: str, title: str | None = None,
+                         out_dir=PLOTS, min_site_n: int = MIN_SITE_N) -> None:
     """Where the time goes, charged to the site where the module was: one bar per site
-    (median days spent there by the modules that were there), incl. shipping into it."""
+    (median days spent there by the modules that were there), incl. shipping into it.
+    title / out_dir / min_site_n override the website defaults (used by studies/cluster_report)."""
     done = df[df.event]
     if len(done) == 0:
         return _placeholder(out_name, f"{label} — time spent per site",
@@ -375,7 +378,7 @@ def plot_by_site_visited(df: pd.DataFrame, label: str, out_name: str) -> None:
             per_site[site].append(d)
     rows = []
     for site, mods in per_site.items():
-        if len(mods) < MIN_SITE_N:
+        if len(mods) < min_site_n:
             continue
         tot = pd.Series([sum(d.values()) for d in mods])
         rows.append((site, tot, {n: np.mean([d.get(n, 0.0) for d in mods]) for n in names}, len(mods)))
@@ -386,11 +389,11 @@ def plot_by_site_visited(df: pd.DataFrame, label: str, out_name: str) -> None:
             c.update(d)
     rows.append(("All sites (whole flow)", done.days, {n: np.mean([c.get(n, 0.0) for c in allmods]) for n in names},
                  len(done)))
-    _breakdown_plot(rows, names, f"{label} quads assembled since {RECENT_SINCE:%b %Y} — time spent per site",
+    _breakdown_plot(rows, names, title or f"{label} quads assembled since {RECENT_SINCE:%b %Y} — time spent per site",
                     out_name, "Completed modules; each site row = modules that spent time there, bar = median days "
                     "there (incl. 'Shipping' = last sign-off at the previous site -> arrival here; at sites without sign-offs, e.g. APS, "
                     "time = the stage signed off next).\n" + STAGE_NOTE,
-                    xlabel="Days")
+                    xlabel="Days", out_dir=out_dir)
 
 
 MIN_ROUTE_N = 10
