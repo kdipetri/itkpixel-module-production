@@ -21,8 +21,8 @@ venv/
 japan_missing_assembly.txt
 .ruff_cache/
 
-# Claude Code local settings
-.claude/
+# Claude Code: per-user settings stay local; skills and shared settings are tracked
+.claude/settings.local.json
 
 # local documents
 *.pdf

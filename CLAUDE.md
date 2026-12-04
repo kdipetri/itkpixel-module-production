@@ -90,6 +90,7 @@ Per-cluster suffix = `SHORT` name; CERN_JAPAN is separate. `stage_duration_summa
 | `triplets/` | triplet yield-by-batch, yield killers, bad-pixel composition, core-column, DC-vs-disconnected |
 | `crosschecks/` | `crosscheck_missing_tests`, `crosscheck_quad_stages` |
 | `production/` | `count_shipped_to_loading`, `list_not_used_bms`, `plot_final_cold_cumulative`, `plot_izm_v2_iv_reception` |
+| `cluster_report/` | `cluster_report --cluster <SHORT or all> [--days 60]`: per-cluster markdown report for the cluster leads, last N days vs the previous N. Sections (`SECTIONS`): Number of Modules → Inventory → Time to Completion/speed-ups → Yield (all-cluster plot, unusual drivers vs other clusters) → Outcomes table + driver/Graveyard heatmaps → Backlog, each opening with automatic discussion points. Electrical yield at Final Cold is compared with the BM-batch expectation (batch effect); removals are a site effect. Time to completion (time-per-site plot for the last N days, median row, time points) ends at a module's *first* Final-Cold-or-later sign-off (or first move to Unhappy/Graveyard without one); later Final Colds are recoveries, to be studied separately. Plots from `web/plots` (run `make website` first). Triage appendix + CSV at the end. `md_to_pdf <md> / --all` → self-contained HTML + A4-landscape PDF via headless Chrome (no extra packages). Skill `/cluster-report` writes the summary |
 | `capacity_planning/` | `analyze_{stage,etest}_durations`, `analyze_stage_rates`, `analyze_process_capacity`, `analyze_flex_qc`, `simulate_production` + `make_sim_report`, `optimize_bm_distribution`, `optimize_flex_distribution` |
 
 Yield-analysis rules (all in `grading.load_modules`, inherited by every `load_quads` user):
@@ -105,6 +106,8 @@ Yield-analysis rules (all in `grading.load_modules`, inherited by every `load_qu
 - Inputs:
   - The production-plan sheet's *BM (quads) by batches* and *Cluster Capacity* tabs, cached in `metadata/sheet_cache/` (`--offline` reuses the cache).
   - Parquet BM stock and pending arrivals.
+    - HPK / IZM BMs still at `CERN_TRANSIT` count as CERN stock, up to the batch's CERN allocation.
+    - The rest of the batch's transit pool is dated transit arrival + the measured CERN_TRANSIT → site leg.
   - Measured shipping lags (sheet date → BM arrival at the cluster).
   - Assembly rates.
 - A leximin MILP equalises how far each cluster falls behind its required pace (BMs still to build by Jul 2027).
@@ -229,7 +232,7 @@ All plots go to `web/plots/`. Per-cluster plots use suffix `_PIXEL_MODULE_<CLUST
 | File pattern | Function | Notes |
 |---|---|---|
 | `monthly_modules[_CLUSTER].png` | `create_monthly_production` | Bar chart, stages as colors in `STAGE_COLORS` |
-| `cumulative_pipeline[_CLUSTER].png` | `_plot_cumulative_pipeline` / `create_cumulative_all_clusters` | Line chart; BM/Flex dotted; dotted target lines to build / deliver / install from `metadata/module_targets.json` (`itkprod.clusters.target_lines`: cluster, `_totals` quads/thick/thin/triplets, or USA parts) on every quad and triplet cumulative plot; solid black = Loadable v1.0.0 (`itkprod.grading.loadable_dates` from `data/graded_v1.0.0.parquet`, dated by Final Cold → FC sign-off → COMPLETE; omitted if that parquet is missing) |
+| `cumulative_pipeline[_CLUSTER].png` | `_plot_cumulative_pipeline` / `create_cumulative_all_clusters` | Line chart; BM/Flex dotted; dotted target lines to build / deliver / install from `metadata/module_targets.json` (`itkprod.clusters.target_lines`: cluster, `_totals` quads/thick/thin/triplets, or USA parts) on every quad and triplet cumulative plot; solid black = Loadable v1.0.0 (`itkprod.grading.loadable_dates` from `data/graded_v1.0.0.parquet`, dated by Final Cold → FC sign-off → COMPLETE; omitted if that parquet is missing); triplet versions (`web/plots/triplets/cumulative_pipeline[_TRIPLET_*].png`, `_plot_cumulative_triplet_pipeline`) use the same style: count column in the legend, BM ÷ 3, BM/flex reception capped at the parent's `MODULE.cts`, and any BM/flex in a plotted triplet counts as received (dated at the module's creation if it has no reception sign-off; flexes in triplets are added even when `filter_triplet_flexes` drops them for an unset BOM version), x-axis from `TRIPLET_XMIN` = 2025-01, Thermal Cycles instead of Parylene, no Loadable line) |
 | `monthly_modules[_PIXEL_MODULE_USA]_{thin,thick}.png`, `cumulative_pipeline[_PIXEL_MODULE_USA]_{thin,thick}.png` | same functions, inputs from `split_quads_by_thickness()` | Thin = L1 quads (100 µm, `L1_QUAD_MODULE` / L1 sensor tile / PCB design v5, USA only); thick = outer-system quads |
 | `graveyard_bad_flags_by_month.png` | `plot_flags.create_graveyard_flags_by_month` | GRAVEYARD quads: BAD flag category × assembly month (`MODULE.cts`); categories in `BAD_FLAG_CATEGORIES` match the dashboard's "BAD Flags for GRAVEYARD Modules" plot |
 | `graveyard_bad_flags_cumulative[_fraction].png` | `plot_flags.create_graveyard_flags_cumulative` | Cumulative GRAVEYARD quads per flag category vs. `MODULE.cts`, black = total; `_fraction` divides by all quads created up to each date |
@@ -262,6 +265,15 @@ Inventory tables are injected between comment markers by `make_inventory.py`:
 - **Stage pipeline**: `MODULE/INIT` → `MODULE/ASSEMBLY` → `MODULE/WIREBONDING` → `MODULE/INITIAL_WARM` → `MODULE/PARYLENE_MASKING` → `MODULE/PARYLENE_COATING` → `MODULE/PARYLENE_UNMASKING` → `MODULE/THERMAL_CYCLES` → `MODULE/FINAL_WARM` → `MODULE/FINAL_COLD`
 - **Clusters**: Japan, CERN-Japan, France, Germany BMBF, Germany MPI, UK, USA, Italy, CERN
 - **Institution codes in cluster_maps_MODULE.json**: Japan = `{HR, KEK}`, France = `{IJCLAB, IRFU, LPNHE}`, UK = `{EDI, GL, LIV, OX}`, CERN = `{CERN}`, etc.
+
+## Project knowledge (`docs/knowledge/`)
+
+Lasting knowledge that is not obvious from the code lives in `docs/knowledge/`, one fact per file, indexed below.
+- When you learn something worth keeping (a data quirk, a decision, a user preference, an analysis conclusion), write or update a file there and add a line to `docs/knowledge/MEMORY.md`. Commit it with the related change.
+- Do **not** save project knowledge to Claude Code's per-machine auto-memory (`~/.claude/projects/...`): it is not shared with the ATLAS cluster checkout or other machines.
+- Update an existing file rather than adding a duplicate; delete facts that turn out to be wrong.
+
+@docs/knowledge/MEMORY.md
 
 ## Active TODOs
 
