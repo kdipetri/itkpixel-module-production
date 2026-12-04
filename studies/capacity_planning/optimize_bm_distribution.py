@@ -13,6 +13,9 @@ Model (thick quads)
               (the sheet date is the vendor ship / CERN arrival date, so the lag is the time to reach the site)
   pending     sheet allocation - BMs of that batch already at the cluster, expected at sheet date + lag
               (overdue: LATE_DAYS from today; > STALE_DAYS overdue: taken as a sheet/DB mismatch and ignored)
+  transit     HPK / IZM batches are first logged at CERN_TRANSIT. Unassembled BMs still there count as CERN
+              stock up to the batch's CERN allocation (arrival = transit date); the rest of the batch's transit
+              pool is expected at the clusters at transit date + the measured CERN_TRANSIT -> site leg
   rate        'demonstrated' = max(better of the last two full quarters, best 30 days in the last 6 months),
               or 'claimed' from the Cluster Capacity tab
   pace        BMs still to build (thick REQUIRED - BMs assembled) spread evenly to --end, capped at the rate:
@@ -108,6 +111,7 @@ PACKED_VENDORS = {'Advafab'}           # other vendors' batches can be split fre
 VENDOR_CLUSTERS = {'IZM': {'PIXEL_MODULE_GERMANY_BMBF', 'PIXEL_MODULE_GERMANY_MPI'}}
 HELD_NOTE = 'after the holidays'       # sheet rows with this note ship on --held-until
 HELD_UNTIL = '2027-01-12'              # the December batches are held at CERN until the new year
+TRANSIT_SITE = 'CERN_TRANSIT'         # HPK / IZM batches are logged here on arrival at CERN, before onward shipping
 SHUTDOWN = '2026-12-21:2027-01-03'     # sites off for two weeks over Christmas and New Year: no assembly
 THIN_REQUIRED_USA = 371   # thin quads to build ('Module Requirements' tab), part of the US REQUIRED
 LATE_DAYS = 7        # overdue pending BMs are assumed to arrive this many days from today
@@ -210,6 +214,11 @@ def _db_batch_key(name):
     return None
 
 
+def _transit_date(locs):
+    t = [pd.Timestamp(l['dateTime']) for l in locs if l['institution'] == TRANSIT_SITE]
+    return min(t).tz_localize(None) if t else pd.NaT
+
+
 def load_components():
     module_df, bm_df, flex_df, data_date = load_data()
     mods, bms, _ = filter_components(module_df, bm_df, flex_df)
@@ -239,6 +248,8 @@ def load_components():
     bms['dest'] = dest
     bms['arrival'] = arrival
     bms['at_dest'] = here
+    bms['transit'] = bms['BARE_MODULE.locations'].map(_transit_date)
+    bms['at_transit'] = bms['BARE_MODULE.currentLocation_code'].eq(TRANSIT_SITE) & bms['BARE_MODULE.hasParent_MODULE'].isna()
     bms['key'] = bms['BARE_MODULE.batch_number'].map(_db_batch_key)
     bms['thin'] = bms['SENSOR_TILE_0.type_code'] == THIN_QUAD_SENSOR_TYPE
     bms['last_stage'] = bms['BARE_MODULE.stages'].map(lambda s: s[-1]['code'] if len(s) else None)
@@ -283,6 +294,45 @@ def lag_table(lags):
 
 
 
+def credit_transit(batches, bms):
+    """BMs waiting at CERN_TRANSIT count as CERN stock, up to the batch's CERN allocation not yet at CERN.
+    Their arrival is the transit date. Returns the BMs credited per batch key."""
+    cern = 'PIXEL_MODULE_CERN'
+    credited = {}
+    for _, b in batches[batches['assigned'] & (batches[cern] > 0)].iterrows():
+        keys = {(b['vendor'], n) for n in b['numbers']}
+        in_batch = bms['key'].isin(keys)
+        need = int(b[cern]) - int((in_batch & bms['dest'].eq(cern)).sum())
+        pool = bms.index[in_batch & bms['at_transit'] & bms['dest'].isna()]
+        take = pool[:max(need, 0)]
+        if len(take):
+            bms.loc[take, ['dest', 'at_dest']] = [cern, True]
+            bms.loc[take, 'arrival'] = bms.loc[take, 'transit']
+            credited[b['vendor'], b['batch']] = len(take)
+    return credited
+
+
+def transit_leg_table(bms):
+    """Days from CERN_TRANSIT to arrival at the cluster: per-batch medians, then the median over batches per
+    (vendor, cluster) if >= 2 batches, else per cluster, else over all."""
+    x = bms[bms['transit'].notna() & bms['arrival'].notna() & bms['key'].notna() & bms['dest'].notna()
+            & ~bms['at_transit']]
+    x = x.assign(leg=(x['arrival'] - x['transit']).dt.days, vendor=x['key'].str[0])
+    x = x[x['leg'] >= 0]
+    per_batch = x.groupby(['vendor', 'dest', 'key'])['leg'].median().reset_index()
+    g = per_batch.groupby(['vendor', 'dest'])['leg']
+    vc = g.median()[g.size() >= 2]
+    cl = per_batch.groupby('dest')['leg'].median()
+    glob = per_batch['leg'].median()
+
+    def leg(vendor, cluster):
+        vendor = 'HPK' if vendor == 'HPK-ik' else vendor
+        if (vendor, cluster) in vc.index:
+            return float(vc[(vendor, cluster)])
+        return float(cl.get(cluster, glob))
+    return leg
+
+
 def _counted(bms, c):
     """BMs that feed cluster c's assembly line: thick, plus thin where thin shares the line."""
     return bms['dest'].eq(c) & (~bms['thin'] | (c in SHARED_THIN))
@@ -317,15 +367,20 @@ def current_stock(bms):
     return {c: int((usable & _counted(bms, c)).sum()) for c in ELIGIBLE}
 
 
-def pending_arrivals(batches, bms, lag, today, horizon_days, skip):
-    """Allocated BMs not yet at the cluster: per cluster an array of arrivals per day, and a table."""
+def pending_arrivals(batches, bms, lag, today, horizon_days, skip, leg=None):
+    """Allocated BMs not yet at the cluster: per cluster an array of arrivals per day, and a table.
+    BMs of the batch still at CERN_TRANSIT (not credited to CERN) go first, dated transit + leg; the rest at
+    sheet date + lag."""
     arrivals = {c: np.zeros(horizon_days) for c in ELIGIBLE}
     rows = []
     have = bms[bms['key'].notna()].groupby(['key', 'dest']).size()
+    waiting = bms[bms['at_transit'] & bms['dest'].isna() & bms['key'].notna()]
     for i, b in batches[batches['assigned']].iterrows():
         if i in skip:
             continue
         keys = [(b['vendor'], n) for n in b['numbers']]
+        pool = waiting[waiting['key'].isin(keys)]
+        n_pool, t_pool = len(pool), pool['transit'].median()
         for c in ELIGIBLE:
             if b[c] <= 0 or (b['thin'] and c not in SHARED_THIN):
                 continue
@@ -333,18 +388,27 @@ def pending_arrivals(batches, bms, lag, today, horizon_days, skip):
             todo = b[c] - got
             if todo <= 0:
                 continue
-            exp = b['date'] + pd.Timedelta(days=lag(b['vendor'], c))
-            status = 'in transit'
-            if exp < today - pd.Timedelta(days=STALE_DAYS):
-                status = 'stale (ignored)'
-            elif exp < today + pd.Timedelta(days=LATE_DAYS):
-                exp, status = today + pd.Timedelta(days=LATE_DAYS), 'overdue'
-            rows.append(dict(vendor=b['vendor'], batch=b['batch'], cluster=LABEL[c], sheet=int(b[c]), at_site=int(got),
-                             pending=int(todo), expected=exp.date(), status=status))
-            if status != 'stale (ignored)':
-                d = (exp - today).days
-                if d < horizon_days:
-                    arrivals[c][d] += todo
+            parts = []
+            if leg is not None and n_pool > 0:
+                k = min(todo, n_pool)
+                n_pool -= k
+                parts.append((k, t_pool.normalize() + pd.Timedelta(days=leg(b['vendor'], c)), 'at CERN_TRANSIT'))
+            if todo - sum(p[0] for p in parts) > 0:
+                parts.append((todo - sum(p[0] for p in parts), b['date'] + pd.Timedelta(days=lag(b['vendor'], c)),
+                              'in transit'))
+            for n, exp, status in parts:
+                # transit-dated arrivals are measured from a real date: only late once that date has passed
+                late = today if status == 'at CERN_TRANSIT' else today + pd.Timedelta(days=LATE_DAYS)
+                if exp < today - pd.Timedelta(days=STALE_DAYS):
+                    status = 'stale (ignored)'
+                elif exp <= late:
+                    exp, status = today + pd.Timedelta(days=LATE_DAYS), status + ', overdue'
+                rows.append(dict(vendor=b['vendor'], batch=b['batch'], cluster=LABEL[c], sheet=int(b[c]),
+                                 at_site=int(got), pending=int(n), expected=exp.date(), status=status))
+                if status != 'stale (ignored)':
+                    d = (exp - today).days
+                    if d < horizon_days:
+                        arrivals[c][d] += n
     return arrivals, pd.DataFrame(rows)
 
 
@@ -664,6 +728,8 @@ def main():
     horizon_days = (pd.Timestamp(args.horizon) - today).days + 1
     days_left = (pd.Timestamp(args.end) - today).days + 1
 
+    credited = credit_transit(batches, bms)
+    leg = transit_leg_table(bms)
     lags = measure_lags(batches, bms)
     lag = lag_table(lags)
     rates = assembly_rates(mods, today, capacity, horizon_days)
@@ -693,7 +759,7 @@ def main():
         sheet_split[f'{v}:{nm}'] = {}
 
     stock0 = current_stock(bms)
-    fixed, pend = pending_arrivals(batches, bms, lag, today, horizon_days, skip=set(cand_idx))
+    fixed, pend = pending_arrivals(batches, bms, lag, today, horizon_days, skip=set(cand_idx), leg=leg)
     thick = batches[~batches['thin']]
     alloc = {c: thick[c].sum() - sum(batches.loc[i, c] for i in cand_idx) for c in ELIGIBLE}
     req_thick = dict(required)
@@ -723,6 +789,9 @@ def main():
     # ---- report
     print(f'\nData {today.date()}; projection to {args.horizon}; pace = BMs still to build by {args.end}, '
           f'capped at the {args.rate} rate')
+    if credited:
+        print('\nBMs at CERN_TRANSIT counted as CERN stock: '
+              + ', '.join(f'{v} {n}: {k}' for (v, n), k in credited.items()))
     print('\nCandidate batches (arrival at each cluster = sheet date + measured lag):')
     for cd in cands:
         arr = ', '.join(f"{LABEL[c]} {(today + pd.Timedelta(days=cd['arrive'][c])).strftime('%d %b')}" for c in ELIGIBLE)
