@@ -22,6 +22,29 @@ INDEX_URL = BASE_URL + "index.html"
 DATA_DIR  = DATA
 
 
+def _download(session, url, dest, tries=3):
+    """Stream url to a temporary file and rename it over dest only when complete, so a dropped
+    connection never leaves a truncated parquet behind."""
+    tmp = dest.with_name(dest.name + ".part")
+    for attempt in range(1, tries + 1):
+        try:
+            r = session.get(url, stream=True, timeout=60)
+            r.raise_for_status()
+            with open(tmp, "wb") as f:
+                for chunk in r.iter_content(chunk_size=65536):
+                    f.write(chunk)
+            expected = r.headers.get("Content-Length")
+            if expected is not None and tmp.stat().st_size != int(expected):
+                raise IOError(f"got {tmp.stat().st_size} of {expected} bytes")
+            tmp.replace(dest)
+            return
+        except (requests.RequestException, IOError) as e:
+            tmp.unlink(missing_ok=True)
+            if attempt == tries:
+                raise
+            print(f"retry {attempt} ({e.__class__.__name__}) ... ", end="", flush=True)
+
+
 def download_parquets():
     DATA_DIR.mkdir(exist_ok=True)
 
@@ -48,13 +71,7 @@ def download_parquets():
         dest = DATA_DIR / filename
 
         print(f"  {filename} ... ", end="", flush=True)
-        r = session.get(url, stream=True)
-        r.raise_for_status()
-
-        with open(dest, "wb") as f:
-            for chunk in r.iter_content(chunk_size=65536):
-                f.write(chunk)
-
+        _download(session, url, dest)
         print(f"{dest.stat().st_size / 1e6:.1f} MB")
 
     print("\nDone.")
