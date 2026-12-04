@@ -328,6 +328,21 @@ def main():
     triplet_flex_df = filter_triplet_flexes(flex_df_raw)
     triplet_df = module_df[module_df['MODULE.type_code'].str.contains('TRIPLET', na=False)].copy()
     triplet_df['MODULE.cluster_code'] = triplet_df['MODULE.type_code'].map(TRIPLET_TYPE_TO_CLUSTER)
+    # parent module creation time, to cap late-logged BM / flex reception dates (as for quads)
+    parent_cts = {}
+    for col in ['BARE_MODULE_0.serialNumber', 'BARE_MODULE_1.serialNumber', 'BARE_MODULE_2.serialNumber']:
+        if col in triplet_df:
+            parent_cts.update(zip(triplet_df[col], triplet_df['MODULE.cts']))
+    triplet_bm_df['BARE_MODULE.parent_cts'] = triplet_bm_df['BARE_MODULE.serialNumber'].map(parent_cts)
+    # A flex in a triplet counts as received even if filter_triplet_flexes drops it (BOM
+    # version not set on ~80 of them) or it has no reception sign-off (date = module creation)
+    in_module = flex_df_raw[flex_df_raw['PCB.hasParent_MODULE'].isin(triplet_df['MODULE.serialNumber'])
+                            & ~flex_df_raw.index.isin(triplet_flex_df.index)].copy()
+    in_module['PCB.cluster_code'] = in_module['PCB.hasParent_MODULE'].map(
+        dict(zip(triplet_df['MODULE.serialNumber'], triplet_df['MODULE.cluster_code'])))
+    triplet_flex_df = pd.concat([triplet_flex_df, in_module])
+    triplet_flex_df['PCB.parent_cts'] = triplet_flex_df['PCB.hasParent_MODULE'].map(
+        dict(zip(triplet_df['MODULE.serialNumber'], triplet_df['MODULE.cts'])))
 
     create_triplet_monthly_production(triplet_df, f"{PLOTS}/triplets/monthly_modules.png", data_date=data_date)
     create_triplet_cumulative_all_clusters(triplet_df, triplet_bm_df, triplet_flex_df, f"{PLOTS}/triplets", data_date=data_date,

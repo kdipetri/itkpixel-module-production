@@ -399,6 +399,16 @@ def create_triplet_monthly_production(df, base_path, cluster='All Triplets', dat
     plt.close(fig)
 
 
+def _cap_at_parent_cts(times, parent_cts):
+    """Reception dates capped at the parent module's creation time (MODULE.cts), where known.
+    A component that is in a module counts as received even without a reception sign-off
+    (date = the module's creation)."""
+    if parent_cts is None:
+        return times
+    parent_cts = pd.to_datetime(parent_cts, utc=True)
+    return pd.concat([times, parent_cts], axis=1).min(axis=1).where(times.notna() | parent_cts.notna())
+
+
 def _plot_cumulative_triplet_pipeline(ax, module_df, bm_df, flex_df):
     """Cumulative pipeline for triplets: BM+Flex reception then Assembly/InitWarm/ThermalCycles/FinalCold."""
     flex_last = flex_df['PCB.stages'].apply(_flex_last_stage)
@@ -410,16 +420,19 @@ def _plot_cumulative_triplet_pipeline(ax, module_df, bm_df, flex_df):
                 r['BARE_MODULE.stages'], r['BARE_MODULE.locations'], r['BARE_MODULE.cluster_code']
             ),
             axis=1,
-        ).dropna(),
+        ),
         utc=True,
     )
     flex_times = pd.to_datetime(
         flex_df['PCB.stages'].apply(
             get_earliest_stage_timestamp,
             stage_name=['PCB_RECEPTION_MODULE_SITE', 'PCB_READY_FOR_MODULE', 'COMPLETE', 'MODULE/ASSEMBLY'],
-        ).dropna(),
+        ),
         utc=True,
     )
+    # as for quads: a component cannot have been received after its module was created
+    bm_times = _cap_at_parent_cts(bm_times, bm_df.get('BARE_MODULE.parent_cts')).dropna()
+    flex_times = _cap_at_parent_cts(flex_times, flex_df.get('PCB.parent_cts')).dropna()
     assembly_times = pd.to_datetime(module_df['MODULE.cts'].dropna(), utc=True)
 
     pipeline = [
@@ -430,19 +443,23 @@ def _plot_cumulative_triplet_pipeline(ax, module_df, bm_df, flex_df):
         ('Thermal Cycles', pd.to_datetime(module_df['MODULE.stages'].apply(get_earliest_stage_timestamp, stage_name='MODULE/THERMAL_CYCLES').dropna(), utc=True), TRIPLET_STAGE_COLORS['MODULE/THERMAL_CYCLES'], '-'),
         ('Final Cold',    pd.to_datetime(module_df['MODULE.stages'].apply(get_earliest_stage_timestamp, stage_name='MODULE/FINAL_COLD').dropna(),      utc=True), TRIPLET_STAGE_COLORS['MODULE/FINAL_COLD'],     '-'),
     ]
+    counts = []
     for label, times, color, ls in pipeline:
         if len(times) == 0:
             continue
         weekly = pd.Series(1, index=times).resample('W').sum().cumsum()
-        if label.startswith('Bare Module'):
-            weekly = weekly / 3
+        n = len(times)
+        if label.startswith('Bare Module'):  # 3 BMs per triplet
+            weekly, n = weekly / 3, n // 3
         ax.plot(weekly.index, weekly.values, label=label, color=color, linestyle=ls, linewidth=2)
-    ax.set_xlabel('Week')
+        counts.append(n)
+    ax.set_xlabel('Month')
     ax.set_ylabel('# Modules')
-    leg = ax.legend(fontsize=11, loc='upper left', frameon=True)
-    leg.get_frame().set(facecolor='white', edgecolor='none', alpha=1.0)  # opaque: target lines pass behind
-    leg.set_zorder(5)
+    _legend_with_counts(ax, counts, fontsize=11, loc='upper left')
     ax.tick_params(axis='x', rotation=45)
+
+
+TRIPLET_XMIN = '2025-01-01'  # a few early BM receptions (2023-24) would otherwise squash the production
 
 
 def create_triplet_cumulative_pipeline_plot(module_df, bm_df, flex_df, cluster, base_path, data_date=None,
@@ -454,6 +471,7 @@ def create_triplet_cumulative_pipeline_plot(module_df, bm_df, flex_df, cluster, 
         bm_df[bm_df['BARE_MODULE.cluster_code'] == cluster],
         flex_df[flex_df['PCB.cluster_code'] == cluster],
     )
+    ax.set_xlim(left=pd.Timestamp(TRIPLET_XMIN))
     if targets:
         _plot_targets(ax, targets)
     label = cluster.replace('TRIPLET_', 'Triplet ').replace('RING0P5', 'R0.5').replace('RING0', 'R0').replace('STAVE', 'L0 Stave')
@@ -467,9 +485,10 @@ def create_triplet_cumulative_pipeline_plot(module_df, bm_df, flex_df, cluster, 
 def create_triplet_cumulative_all_clusters(module_df, bm_df, flex_df, base_path, data_date=None, targets=None):
     fig, ax = plt.subplots(figsize=(8, 5))
     _plot_cumulative_triplet_pipeline(ax, module_df, bm_df, flex_df)
+    ax.set_xlim(left=pd.Timestamp(TRIPLET_XMIN))
     if targets:
         _plot_targets(ax, targets)
-    ax.text(0.05, 1.02, 'All Triplets', transform=ax.transAxes, fontsize=16)
+    ax.text(0.05, 1.02, 'All Clusters — Triplets', transform=ax.transAxes, fontsize=16)
     fig.tight_layout()
     add_data_timestamp(fig, data_date)
     fig.savefig(f"{base_path}/cumulative_pipeline.png")
