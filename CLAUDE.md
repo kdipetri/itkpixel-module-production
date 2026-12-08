@@ -34,8 +34,8 @@ make data         # monitoring/download_parquets.py -> data/*.parquet (CERN SSO 
 make grade        # monitoring/grade.py -> data/graded.parquet, using ../module-grading working tree (~8 min)
 make grade-v100   # monitoring/grade.py --ref v1.0.0 -> data/graded_v1.0.0.parquet (code + config from that tag)
 make grade-all    # grade + grade-v100 in parallel (~8 min total, ~1 GB each); used by make all
-make pcb-data     # monitoring/preprocess_pcb.py -> cache/pcb_data.json (ITk PDB via itkdb)
-make plots        # moduleProductionPlots, plot_triplet_cumulative, plot_flex_status, analysis_pcb -> web/plots/
+make pcb-data     # optional: monitoring/preprocess_pcb.py -> cache/pcb_data.json (ITk PDB via itkdb), read by analysis_pcb --pdb-cache
+make plots        # moduleProductionPlots, plot_triplet_cumulative, plot_flex_status, analysis_pcb, plot_flex_yield, plot_flex_time -> web/plots/
 make inventory    # make_inventory -> web/index.html tables + web/inventory/*.csv
 make yield        # analyze_quad_yield, plot_completed_module_breakdowns, plot_yield_evolution, plot_bad_flags,
                   # plot_problem_backlog, plot_time_to_completion, plot_quad_cluster_progress -> web/plots/
@@ -55,15 +55,63 @@ make publish      # web/publish.sh: rsync web/{index.html,plots,inventory} to EO
 
 **`make_inventory.py`**: component inventory tables (Unasm. Flex / Unasm. BM / per-stage module counts), per-cluster location, batch and recent-activity tables. Injects them into `web/index.html` and writes CSVs to `web/inventory/`.
 
-**`plot_flex_status.py`**: `web/plots/flex_status_L2.png`, "OS Flexes (Technomec-Norbit + NCAB-GO)". Plots cumulative counts vs. time: populated / QC-ed total / QC-ed good (`PCB_READY_FOR_MODULE`) / received at module site / assembled (parent `MODULE.cts`).
-- Reference lines at 11,900 bare flexes ordered and 9,441 to assemble.
-- No bare line: the N12b/N13/N13b bare PCBs (1,648) are not registered in the DB yet.
-- Only BOM 22 / design 4 quad PCBs from NCAB or Tecnomec production batches (plus GO0); HR batches are left out.
-- QC-ed total adds QC failures: the first UNHAPPY or PCB/GRAVEYARD after PCB_QC with no READY before it. Bare-reception rejects are not counted.
-- Populated date = the date in the batch name, because `PCB_POPULATION` sign-offs are bulk-entered at QC reception. `Dummybatch_N4+N5_Chile` uses N5's date.
-- A flex that reached a later step counts as having passed the earlier ones by then.
+**Flexes page** (all from `data/df_pixel_flex.parquet`, no PDB access). Site tabs: *All QC Sites* (Number of Flexes / Distribution (sub-tabs Delivery, QC Ready) / Yield / Time to Completion / Batch Status) and one tab per flex QC site (Number of Flexes / QC Outcome / Backlog). `web/index.html` holds the image grids by hand; only the Batch Status grid is injected.
 
-**`preprocess_pcb.py` / `analysis_pcb.py`**: Flexes page. The preprocess step fetches from the PDB into `cache/pcb_data.json`; the analysis step makes the plots in `web/plots/pcb/`.
+**`pcb_parquet.py`**: shared flex data for all flex plots, plus the site labels and colours (`SITE_LABEL`, `SITE_COLOR`, `OUTCOME_COLOR`, `VENDOR_COLOR`).
+- `build_pcb_data()` rebuilds what `preprocess_pcb.py` used to fetch from the PDB. It takes deliveries to the flex QC sites (INFN_LECCE, SIEGEN, OKLAHOMA, PUC, UK = EDI + GL) from the `PCB.locations` arrivals.
+- `pcb_frame()` gives one row per PCB: site, type, batch / family / batch date, outcome, `*_ts` dates, failed tests, flags.
+- Production PCBs = populated batch + design version 4/5. Each PCB counts once, at its last QC-site arrival. Arrivals after the flex's first `MODULE/*` stage are ignored, because the flex then travels inside its module.
+- **Outcome** (`final_outcome`), in order:
+  - Graveyard wins.
+  - Otherwise, a READY / module-site / MODULE stage after the last UNHAPPY means the flex was cleared → Ready.
+  - Otherwise Unhappy.
+  - Ready is dated at its first progress stage.
+  - Data facts (Dec 2026): 83 flexes were Ready after their last Unhappy; 510 went Ready → Unhappy, 419 of them while still at the QC site.
+- Failed tests = `PCB.<STAGE>.<TEST>.passed` is False (`QC_TESTS`, in pipeline order).
+  - Module-site metrology often fails on flexes that are then used anyway (695 failures, mostly on Ready flexes), so it is not a cause by itself.
+  - `PCB.flags` are plain strings and sparse (mostly BROWN_MARKS_ON_TRACES).
+- Assembled = the flex's first `MODULE/*` stage, else its parent module's `MODULE.cts` (`hasParent_MODULE` = module serial). This counts flexes later removed from their module.
+- Batch keys come from `batch_key()`: `N10a`, `GO2`, `HR1`, `NA` (Norbit, no number), `N4+N5 Chile`, `Tecnomec 349`. `batch_family()` → Norbit / GO / HR / Tecnomec. The bare Tecnomec batches (in transit to Norbit) are left out of the yield, time and Batch Status plots.
+- Checked against the 2026-10-06 PDB extraction (`pcb_parquet.py --cutoff 2026-10-06`): 8,775 of 8,776 PCBs on the same site, QC months identical. 45 PDB PCBs (mostly PUC) are missing because their parquet location history is incomplete; 5 re-QC'd flexes (removed from a module, sent back to Lecce) are dated at their first arrival.
+
+**`plot_flex_status.py`**: the *Number of Flexes* tabs, in the style of the quad *Number of Modules* plots (`plot_throughput._legend_with_counts` / `_plot_targets`, colours C0–C5, 8×5 in).
+- Outputs:
+  - `web/plots/flex_status_{all,L2,L1}.png`: cumulative, weekly, one axis starting at 0 (a single-shipment batch shows as a step).
+  - `flex_status_{all,L2,L1}_monthly.png`: grouped monthly histogram from Jan 2025.
+  - Per QC site: `web/plots/pcb/flex_status_all_<SITE>[_monthly].png`.
+- Steps: populated (date in the batch name, because `PCB_POPULATION` sign-offs are bulk-entered; `Dummybatch_N4+N5_Chile` uses N5's date) / delivered to QC site / QC-ed total / QC-ed good (`PCB_READY_FOR_MODULE`) / received at module site / assembled (parent `MODULE.cts`). A flex that reached a later step counts as having passed the earlier ones by then. Plotted steps (user, Dec 2026), with the same colours in both: cumulative = Delivered (purple C4) / QC-ed total / QC-ed good / received / assembled; monthly = the same without assembled. Populated is computed but not drawn.
+- QC-ed total adds QC failures: the first UNHAPPY or PCB/GRAVEYARD after PCB_QC with no READY before it. Bare-reception rejects are not counted.
+- L2 = OS: BOM 22 / design 4 quad PCBs from NCAB or Tecnomec production batches (plus GO0); HR left out. L1 = IS: design 5 / BOM 21.
+- Targets (`TARGETS`): OS 11,900 ordered / 9,441 to assemble; IS 500 / 370; `all` = the sums. No bare line, because the N12b/N13/N13b bare PCBs (1,648) are not in the DB yet.
+
+**`analysis_pcb.py`**: Delivery / QC Ready / Batch Status (All QC Sites), QC Outcome / Backlog (per site), into `web/plots/pcb/`. `--pdb-cache` reads the old `cache/pcb_data.json` from `preprocess_pcb.py`; it has no assembly dates.
+- Months run continuously from 2025-01; the cumulative plots fold earlier months into the first one.
+- 03 / 04 per site, with rows OS + IS / OS / IS (IS only where it exists, i.e. Oklahoma) / by vendor (Norbit incl. NA and Chile N4+N5, GO, HR; `*_vendor_<SITE>`).
+  - Monthly = outcome bars + Delivered line.
+  - Cumulative = Ready assembled (dark green) / Ready not assembled / Unhappy / Graveyard stack + backlog + Delivered.
+  - Stale 03 / 04 files are deleted on each run.
+- 05 Batch Status:
+  - `05_batch_<key>_status.png`, with Ready split into assembled / not assembled. The label gives % decided, yield and the assembled count.
+  - The script rewrites the grid in `web/index.html` between `<!-- PCB-BATCH-GRID-START/END -->`, newest population date first. Stale `05_batch_*` files are deleted on each run.
+
+**`plot_flex_yield.py`**: *Yield* tab (sub-tabs: by Batch / by Site / Batch × Site / Breakdown by Cause), `web/plots/pcb/07_*`.
+- Yield = Ready / decided; open flexes are left out.
+- `07_yield_by_batch` / `07_yield_by_site` (one column per site plus an All QC sites column behind a dotted divider; site × batch detail is on the heatmap) follow the module yield-by-batch layout. The top panel has Ready / decided and Assembled / decided lines; markers are hollow below 20 decided or below 50% decided. The bottom panel shows the status of all delivered flexes: Ready assembled / Ready not assembled / Unhappy / Graveyard / Open, labelled with the % decided. Batches run oldest on the left; batch labels are black.
+- `07_yield_batch_x_site`: QC sites on y, batches on x, RdYlGn from 0% to 100%. Empty bins and bins with < 10 decided flexes are left unfilled.
+- `07_yield_by_site_quarter` is by *delivery* quarter and only plots cohorts that are ≥ 80% decided: failures are often signed off later than passes, so a decision-quarter view looked ~100% early and low recently.
+- Cause: failed tests are mapped to groups (`CAUSE_LABEL`), and a flex is counted under the first of its groups in `CAUSES` order, else "No failed test recorded" (~12% of failures). `CAUSES` order (user, Dec 2026): dowel tolerance, layer thickness, metrology, HV / LV, visual, then the module-site tests. It is also the stacking and legend order.
+  - QC: visual inspection = PCB_POPULATION / PCB_RECEPTION visual + PCB_QC tab cutting & gross defect inspection. These are one incoming check that the sites file in different slots: PUC under population, Lecce under reception, Siegen / UK under tab cutting.
+  - QC: dowel tolerance = reception + QC dowel checks. QC also has layer thickness, metrology and HV / LV.
+  - Module site: visual / metrology / mass stay separate.
+  - Colours along `CAUSES`: the three mechanical tests one red → orange family, HV / LV purple, visual blue, the module-site tests one teal / green family.
+  - Breakdown by Cause tab: `07_causes_by_site` (horizontal) | `07_causes_by_batch` (batches on x, oldest left) on one row. `07_causes_pareto` is still made but not shown.
+- CSV `07_yield_table.csv`.
+
+**`plot_flex_time.py`**: *Time to Completion* tab, `web/plots/pcb/08_*`:
+- `08_time_qc_km`: Kaplan-Meier, delivery → QC decision, open flexes censored at the data date.
+- `08_time_legs`: median QC / shipping (Ready → module site) / at module site (→ assembled) per site, for flexes delivered since 2026-01.
+- `08_time_within`: % decided within 60 d, per delivery quarter.
+- `08_time_open_age`: open QC backlog by age.
 
 **Yield plots (graded parquet)**: `analyze_quad_yield.py` (`quad_cluster_yield`, `site_yield_*`, `failure_categories_*`), `plot_completed_module_breakdowns.py` (`cluster_completion*`, `site_ug_count_*`, `quad_cluster_ug_fraction`), `plot_yield_evolution.py` (`quad_yield_by_{batch,month,quarter}_*`, `quad_yield_cumulative_*`), `plot_bad_flags.py` (`bad_flags_*`), `plot_problem_backlog.py` (`problem_backlog_*`), `plot_time_to_completion.py` (`time_to_completion_{km,stages}`), `plot_quad_cluster_progress.py` (`quad_cluster_progress`, vs. `module_targets.json` build targets).
 
@@ -121,7 +169,8 @@ python3 studies/capacity_planning/optimize_bm_distribution.py --batches Advafab:
 Options and constraints:
 - Sheet rows whose notes say "after the holidays" ship on `--held-until` (default 2027-01-12).
 - `--shutdown` (default 2026-12-21:2027-01-03) stops all assembly over Christmas/New Year.
-- Gel packs of 9 apply to Advafab only.
+- Gel packs of 9 apply to Advafab only. HPK batches go in whole boxes: sizes parsed from the sheet note ("5 boxes (box 1 39, …)" / "6 boxes (30, 36, …)"), or `--boxes HPK:18=39,28,32,34,22`.
+- `--at-cern HPK:18[:date]` dates a batch that is already at CERN (but not yet in the DB) from its CERN arrival + the measured CERN_TRANSIT → site leg, instead of sheet date + lag.
 - IZM batches go to Germany BMBF or MPP only (`VENDOR_CLUSTERS`).
 - `--future vendor:name:size:ship-date` adds batches not yet in the sheet.
 

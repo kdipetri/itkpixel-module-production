@@ -1,6 +1,6 @@
 ---
 name: project-os-flex-supply
-description: "OS (L2) flex supply facts from the user (2026-11-19): 11,900 NCAB+Tecnomec bare ordered, 9,441 to assemble, 1,648 bare for N12b/N13/N13b not yet in DB; sheet 'Good (Non-Japan)' = assembled"
+description: "Flex supply facts from the user: OS 11,900 NCAB+Tecnomec bare ordered / 9,441 to assemble (2026-11-19); IS 500 ordered / 370 to assemble (2026-12-07), 1,648 bare for N12b/N13/N13b not yet in DB; sheet 'Good (Non-Japan)' = assembled"
 metadata:
   node_type: memory
   type: project
@@ -27,3 +27,8 @@ Production sheet *OS Flex by batches* tab (gid 398693213):
 - GO3's Lecce location entries are same-day bare-shipment paperwork, not real stops.
 
 Plot style the user approved: the cumulative_pipeline layout (8×5 figure, legend with a count column, grey `_plot_targets` lines), but with solid lines in C4/C3/C1/C2/C0 rather than the quad plot's dotted component lines. Related: [[project-us-assembly-pace]], [[project-flex-inventory-debug]].
+
+**IS (L1) flexes** (user, 2026-12-07): 500 ordered, 370 to assemble. Used with the OS numbers as dotted target
+lines on the Flexes page *Number of Flexes* cumulative plots (`analysis_pcb.FLEX_TARGETS`; OS + IS = the sums,
+12,400 / 9,811). All 496 IS flexes in the DB are the Norbit batch with no number (`NA_…_29052026`), delivered to
+Oklahoma in one shipment on 2026-06-01.

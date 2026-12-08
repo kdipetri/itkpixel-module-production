@@ -28,8 +28,10 @@ Model (thick quads)
 
 Optimization (scipy MILP): leximin on behind - make the worst-off cluster as well off as possible,
   then the next, ... (each within --tol); then the smallest change to the sheet's tentative split.
-  No cluster gets more than its thick REQUIRED - already allocated. Allocations are whole gel packs of
-  --pack BMs, plus one pack with the batch's remainder to a single cluster.
+  No cluster gets more than its thick REQUIRED - already allocated. Advafab allocations are whole gel packs of
+  --pack BMs, plus one pack with the batch's remainder to a single cluster; HPK batches go in whole boxes, with
+  the sizes from the sheet note ('N boxes (...)') or --boxes. --at-cern dates a batch already at CERN from
+  its CERN arrival + the measured CERN_TRANSIT -> site leg instead of the sheet date + lag.
 
 Outputs
   plots/bm_distribution/bm_shipping_lag.png                lag per cluster and vendor
@@ -454,20 +456,53 @@ def project(stock0, fixed, extra, demand):
     return np.array(out_s), np.array(out_a)
 
 
+def parse_boxes(notes, size):
+    """Box sizes from a sheet note such as '5 boxes (box 1 39, box 2 28, ...)' or '6 boxes (30, 36, 31 ...)';
+    None unless the count and the total match the batch."""
+    m = re.search(r'(\d+)\s+boxes\s*\(([^)]*)\)', notes)
+    if not m:
+        return None
+    sizes = [int(x) for x in re.findall(r'\d+', re.sub(r'box\s*\d+', '', m.group(2), flags=re.I))]
+    if len(sizes) != int(m.group(1)) or sum(sizes) != size:
+        print(f'  box sizes in the note do not match ({len(sizes)} boxes, {sum(sizes)} BMs vs {size}): {notes!r}')
+        return None
+    return sizes
+
+
+def ship_units(vendor, size, pack, boxes=None):
+    """[(unit size, count)]: boxes (each its own unit), Advafab gel packs + remainder pack, or single BMs."""
+    if boxes:
+        return [(s, 1) for s in boxes]
+    if vendor in PACKED_VENDORS and pack > 1:
+        return [(pack, size // pack)] + ([(size % pack, 1)] if size % pack else [])
+    return [(1, size)]
+
+
+def describe_units(units):
+    """'2x9 + 3' style text for a list of unit sizes."""
+    from collections import Counter
+    return ' + '.join(f'{n}x{s}' if n > 1 else str(s) for s, n in sorted(Counter(units).items(), reverse=True))
+
+
 class Allocation:
-    """MILP over allocations, assembled a[c, t] and stock s[c, t]. A batch of N BMs ships as N // pack full
-    gel packs and one pack with the remainder N % pack: x[batch, cluster] = pack * y + remainder * z, with
-    y the number of full packs (integer) and z = 1 for the one cluster that gets the remainder pack.
+    """MILP over allocations, assembled a[c, t] and stock s[c, t]. Each batch ships in units: a list of
+    (size, count), e.g. Advafab = N // pack gel packs of `pack` plus one pack with the remainder, HPK = its boxes
+    (each its own unit, count 1), else single BMs. y[b, u, c] = units of type u sent to cluster c (integer,
+    sum over c = count); x[b, c] = sum_u size_u * y[b, u, c].
     behind[c] = sum_t (pace - a) / sum_t pace is the share of on-pace assembly missed."""
 
     def __init__(self, cands, stock0, fixed, pace, cap, sheet_split):
         self.C, self.cands = ELIGIBLE, cands
-        self.pack = [cd['pack'] for cd in cands]
-        self.rem = [cd['size'] % cd['pack'] for cd in cands]
         C, B, T = len(ELIGIBLE), len(cands), len(next(iter(pace.values())))
+        self.units = [cd['units'] for cd in cands]
+        self.iy = {}                                      # (b, u, c) -> variable index
+        for b in range(B):
+            for u in range(len(self.units[b])):
+                for c in range(C):
+                    self.iy[b, u, c] = len(self.iy)
+        self.ny = len(self.iy)
         self.nx = B * C
-        self.iz0 = self.nx                                # remainder pack goes to this cluster (binary)
-        self.ia0 = self.iz0 + self.nx
+        self.ia0 = self.ny
         self.is0 = self.ia0 + C * T
         self.ib0 = self.is0 + C * T
         self.idev0 = self.ib0 + C
@@ -475,21 +510,19 @@ class Allocation:
         self.n, self.T = n, T
         lo, hi = np.zeros(n), np.full(n, np.inf)
         self.integ = np.zeros(n)
-        self.integ[:2 * self.nx] = 1
-        for b in range(B):
-            for c in range(C):
-                ok = ELIGIBLE[c] in cands[b]['allowed']
-                hi[self.ix(b, c)] = cands[b]['size'] // self.pack[b] if ok else 0
-                hi[self.iz0 + self.ix(b, c)] = 1 if self.rem[b] and ok else 0
+        self.integ[:self.ny] = 1
+        for (b, u, c), i in self.iy.items():
+            hi[i] = self.units[b][u][1] if ELIGIBLE[c] in cands[b]['allowed'] else 0
         for c, cl in enumerate(ELIGIBLE):
             hi[self.ia0 + c * T:self.ia0 + (c + 1) * T] = pace[cl]
         hi[self.ib0:self.idev0] = 1
         self.bounds = Bounds(lo, hi)
-        A, lb, ub = lil_matrix((C * T + 2 * B + 2 * C + 2 * self.nx, n)), [], []
+        nu = sum(len(u) for u in self.units)
+        A, lb, ub = lil_matrix((C * T + nu + 2 * C + 2 * self.nx, n)), [], []
 
         def put(row, b, c, sign=1):                       # row += sign * x[b, c]
-            A[row, self.ix(b, c)] = sign * self.pack[b]
-            A[row, self.iz0 + self.ix(b, c)] = sign * self.rem[b]
+            for u, (size, _) in enumerate(self.units[b]):
+                A[row, self.iy[b, u, c]] = sign * size
         r = 0
         for c, cl in enumerate(ELIGIBLE):                 # stock balance: s[t] = s[t-1] + arrivals - a[t]
             for t in range(T):
@@ -503,14 +536,12 @@ class Allocation:
                 v = fixed[cl][t] + (stock0.get(cl, 0) if t == 0 else 0)
                 lb.append(v), ub.append(v)
                 r += 1
-        for b in range(B):                                # every BM of a batch goes somewhere ...
-            for c in range(C):
-                put(r, b, c)
-            lb.append(cands[b]['size']), ub.append(cands[b]['size'])
-            r += 1
-            A[r, [self.iz0 + self.ix(b, c) for c in range(C)]] = 1   # ... with exactly one remainder pack
-            lb.append(1 if self.rem[b] else 0), ub.append(1 if self.rem[b] else 0)
-            r += 1
+        for b in range(B):                                # every unit of a batch goes to one cluster
+            for u, (_, count) in enumerate(self.units[b]):
+                for c in range(C):
+                    A[r, self.iy[b, u, c]] = 1
+                lb.append(count), ub.append(count)
+                r += 1
         for c, cl in enumerate(ELIGIBLE):                 # no more than still required
             for b in range(B):
                 put(r, b, c)
@@ -561,7 +592,8 @@ class Allocation:
         return res.x
 
     def leximin(self, tol):
-        """Lexicographic min-max of behind[c]: fix the worst-off clusters, then the next, ... (within tol)."""
+        """Lexicographic min-max of behind[c]: fix the worst-off clusters, then the next, ... (within tol).
+        Returns {batch: {cluster: BMs}} and {batch: {cluster: [unit sizes]}}."""
         C = len(self.C)
         fixed = [None] * C
         while any(f is None for f in fixed):
@@ -582,9 +614,15 @@ class Allocation:
         obj = np.zeros(self.n + 1)
         obj[self.idev0:self.n] = 1                         # then the smallest change to the sheet's split
         x = self.solve(obj, fixed)
-        return {cd['name']: {cl: int(round(x[self.ix(b, c)])) * self.pack[b]
-                             + int(round(x[self.iz0 + self.ix(b, c)])) * self.rem[b] for c, cl in enumerate(self.C)}
-                for b, cd in enumerate(self.cands)}
+        split = {cd['name']: {cl: 0 for cl in self.C} for cd in self.cands}
+        units = {cd['name']: {cl: [] for cl in self.C} for cd in self.cands}
+        for (b, u, c), i in self.iy.items():
+            k = int(round(x[i]))
+            size = self.units[b][u][0]
+            split[self.cands[b]['name']][self.C[c]] += k * size
+            units[self.cands[b]['name']][self.C[c]] += [size] * k
+        self.split_units = units
+        return split
 
 
 def _pad(A, n):
@@ -716,6 +754,12 @@ def main():
     ap.add_argument('--held-until', default=HELD_UNTIL,
                     help=f"ship date for sheet rows noted '{HELD_NOTE}' ('' = use the sheet date)")
     ap.add_argument('--shutdown', default=SHUTDOWN, help="no assembly from:to ('' = none)")
+    ap.add_argument('--boxes', nargs='*', default=[],
+                    help='vendor:batch=s1,s2,... box sizes (each box goes to one cluster); default: parsed from '
+                         "the sheet note ('N boxes (...)')")
+    ap.add_argument('--at-cern', nargs='*', default=[],
+                    help='vendor:batch[:date] already at CERN (default date = today): arrival = date at CERN, '
+                         'date + the measured CERN_TRANSIT -> site leg elsewhere')
     ap.add_argument('--offline', action='store_true', help='use the cached sheet CSVs')
     args = ap.parse_args()
 
@@ -741,21 +785,36 @@ def main():
         if not len(hit):
             raise SystemExit(f'batch {spec} not in the sheet')
         cand_idx.append(hit[0])
+    box_arg = {k: [int(x) for x in v.split(',')] for k, v in (s.split('=') for s in args.boxes)}
+    at_cern = {}
+    for s in args.at_cern:
+        v, n, *d = s.split(':')
+        at_cern[f'{v}:{n}'] = pd.Timestamp(d[0]) if d else today
     cands, sheet_split = [], {}
     for spec, i in zip(args.batches, cand_idx):
         b = batches.loc[i]
-        arrive = {c: max((b['date'] + pd.Timedelta(days=lag(b['vendor'], c)) - today).days, LATE_DAYS)
-                  for c in ELIGIBLE}
-        cands.append(dict(name=spec, size=int(b['expected']), arrive=arrive, date=b['date'],
-                          future=not b['assigned'], pack=args.pack if b['vendor'] in PACKED_VENDORS else 1,
-                          allowed=VENDOR_CLUSTERS.get(b['vendor'], set(ELIGIBLE))))
+        size = int(b['expected'])
+        if spec in at_cern:
+            t0 = at_cern[spec]
+            arrive = {c: max((t0 + pd.Timedelta(days=0 if c == 'PIXEL_MODULE_CERN' else leg(b['vendor'], c))
+                              - today).days, 0) for c in ELIGIBLE}
+        else:
+            arrive = {c: max((b['date'] + pd.Timedelta(days=lag(b['vendor'], c)) - today).days, LATE_DAYS)
+                      for c in ELIGIBLE}
+        boxes = box_arg.get(spec) or parse_boxes(b['notes'], size)
+        if boxes and sum(boxes) != size:
+            raise SystemExit(f'--boxes {spec}: {sum(boxes)} BMs, the batch has {size}')
+        cands.append(dict(name=spec, size=size, arrive=arrive, date=b['date'], at_cern=spec in at_cern,
+                          future=not b['assigned'], units=ship_units(b['vendor'], size, args.pack, boxes),
+                          boxes=boxes, allowed=VENDOR_CLUSTERS.get(b['vendor'], set(ELIGIBLE))))
         sheet_split[spec] = {c: int(b[c]) for c in ELIGIBLE if b[c] > 0}
     for spec in args.future:
         v, nm, size, date = spec.split(':')
         date = pd.Timestamp(date)
         arrive = {c: max((date + pd.Timedelta(days=lag(v, c)) - today).days, LATE_DAYS) for c in ELIGIBLE}
-        cands.append(dict(name=f'{v}:{nm}', size=int(size), arrive=arrive, date=date, future=True,
-                          pack=args.pack if v in PACKED_VENDORS else 1, allowed=VENDOR_CLUSTERS.get(v, set(ELIGIBLE))))
+        cands.append(dict(name=f'{v}:{nm}', size=int(size), arrive=arrive, date=date, future=True, at_cern=False,
+                          units=ship_units(v, int(size), args.pack), boxes=None,
+                          allowed=VENDOR_CLUSTERS.get(v, set(ELIGIBLE))))
         sheet_split[f'{v}:{nm}'] = {}
 
     stock0 = current_stock(bms)
@@ -792,10 +851,13 @@ def main():
     if credited:
         print('\nBMs at CERN_TRANSIT counted as CERN stock: '
               + ', '.join(f'{v} {n}: {k}' for (v, n), k in credited.items()))
-    print('\nCandidate batches (arrival at each cluster = sheet date + measured lag):')
+    print('\nCandidate batches (arrival at each cluster = sheet date + measured lag, or for batches already at '
+          'CERN, CERN arrival + the CERN_TRANSIT -> site leg):')
     for cd in cands:
         arr = ', '.join(f"{LABEL[c]} {(today + pd.Timedelta(days=cd['arrive'][c])).strftime('%d %b')}" for c in ELIGIBLE)
-        print(f"  {cd['name']}: {cd['size']} BMs, sheet date {cd['date'].date()} -> {arr}")
+        how = 'at CERN' if cd['at_cern'] else f"sheet date {cd['date'].date()}"
+        box = f", boxes {'/'.join(map(str, cd['boxes']))}" if cd['boxes'] else ''
+        print(f"  {cd['name']}: {cd['size']} BMs{box}, {how} -> {arr}")
     rows = []
     for c in ELIGIBLE:
         r = rates[c]
@@ -830,17 +892,14 @@ def main():
         worst = max(ev[scen][c]['behind'] for c in ELIGIBLE)
         print(f"  {SCEN_LABEL[scen]:24s}: worst cluster {worst:.0%} behind pace, "
               f"{sum(ev[scen][c]['missed'] for c in ELIGIBLE):.0f} on-pace modules missed")
-    print(f'\nOptimized split (Advafab in gel packs of {args.pack}):')
+    print(f'\nOptimized split (Advafab in gel packs of {args.pack}, HPK in whole boxes where the sizes are known):')
     for cd in cands:
-        k = cd['pack']
-        parts = []
-        for c in ELIGIBLE:
-            x = opt[cd['name']][c]
-            if x:
-                full, extra = divmod(x, k)
-                parts.append(f"{LABEL[c]} {x}" + (f" = {full}x{k}" + (f' + {extra}' if extra else '') if k > 1 else ''))
-        size = f"{cd['size']} = {cd['size'] // k}x{k}" + (f" + {cd['size'] % k}" if cd['size'] % k else '') if k > 1 \
-            else str(cd['size'])
+        units = model.split_units[cd['name']]
+        whole = [s for s, n in cd['units'] for _ in range(n)]
+        lumpy = len(cd['units']) > 1 or cd['units'][0][0] > 1
+        parts = [f"{LABEL[c]} {opt[cd['name']][c]}" + (f" = {describe_units(units[c])}" if lumpy else '')
+                 for c in ELIGIBLE if opt[cd['name']][c]]
+        size = f"{cd['size']} = {describe_units(whole)}" if lumpy else str(cd['size'])
         print(f"  {cd['name']} ({size}): {'; '.join(parts)}")
     print('\nAllocated BMs not yet at the cluster:')
     print(pend.sort_values(['status', 'expected']).to_string(index=False))

@@ -15,7 +15,8 @@ the date they were written: check that named files, functions and columns still 
 - [Sim capacity feedback](feedback_sim_capacity.md) — credit peak (best 30 d) for supply-starved sites; final-QC capped at 1.2x peak30 (bulk sign-offs); load 110%; site facts override; plot conventions
 - [Japan-CERN plan](project_japan_cern_graveyard.md) — Oct 2026 bulk GRAVEYARD (cell isolation, fixed); 600 new per CERN/Jp tab (40 Dec, 70/mo); CERN own production first
 - [US assembly pace](project_us_assembly_pace.md) — USA ~80/month thick from Jan 2027; thin batch 23 done before holidays; Oklahoma flex QC up to 100/month on demand
-- [OS flex supply](project_os_flex_supply.md) — 11,900 NCAB+Tecnomec ordered, 9,441 to assemble, N12b/N13/N13b bare not in DB; sheet 'Good' = assembled; flex plot style
+- [Flex supply](project_os_flex_supply.md) — OS 11,900 ordered / 9,441 to assemble; IS 500 / 370, N12b/N13/N13b bare not in DB; sheet 'Good' = assembled; flex plot style
+- [Flex QC outcomes](project_flex_qc_outcomes.md) — Unhappy then cleared = Ready; flags are strings/sparse; yield 76%; the 3 visual tests are one check filed in different slots per site (merged in plots); Oklahoma slow, HV/LV-driven
 
 ## Yield / grading (merged from grading_scripts, 2026-11-29)
 - [Data model](data-model.md) — Key data concepts: parquet input, grade columns, stages, clusters, vendors

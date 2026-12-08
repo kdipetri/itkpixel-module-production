@@ -454,40 +454,69 @@
     #ctrl-fcluster-uk:checked       ~ #flex-cluster-panel-uk       { display: block; }
     #ctrl-fcluster-puc:checked      ~ #flex-cluster-panel-puc      { display: block; }
 
-    /* ── Flex page: All Clusters sub-tabs ── */
-    #ctrl-all-delivery:checked ~ #all-tabs label[for="ctrl-all-delivery"] { background: #3a6abf; color: white; }
-    #ctrl-all-qcready:checked  ~ #all-tabs label[for="ctrl-all-qcready"]  { background: #3a6abf; color: white; }
-    #ctrl-all-batch:checked    ~ #all-tabs label[for="ctrl-all-batch"]    { background: #3a6abf; color: white; }
-    #ctrl-all-qcready:checked  ~ #all-panel-delivery { display: none; }
-    #ctrl-all-qcready:checked  ~ #all-panel-qcready  { display: block; }
-    #ctrl-all-batch:checked    ~ #all-panel-delivery { display: none; }
-    #ctrl-all-batch:checked    ~ #all-panel-batch    { display: block; }
-
-    /* ── Flex page: per-site sub-tabs ── */
-    #ctrl-lecce-qc:checked      ~ #lecce-tabs label[for="ctrl-lecce-qc"]       { background: #3a6abf; color: white; }
-    #ctrl-lecce-backlog:checked  ~ #lecce-tabs label[for="ctrl-lecce-backlog"]  { background: #3a6abf; color: white; }
-    #ctrl-lecce-backlog:checked  ~ #lecce-panel-qc      { display: none; }
-    #ctrl-lecce-backlog:checked  ~ #lecce-panel-backlog  { display: block; }
-
-    #ctrl-siegen-qc:checked      ~ #siegen-tabs label[for="ctrl-siegen-qc"]      { background: #3a6abf; color: white; }
-    #ctrl-siegen-backlog:checked  ~ #siegen-tabs label[for="ctrl-siegen-backlog"] { background: #3a6abf; color: white; }
-    #ctrl-siegen-backlog:checked  ~ #siegen-panel-qc      { display: none; }
-    #ctrl-siegen-backlog:checked  ~ #siegen-panel-backlog  { display: block; }
-
-    #ctrl-oklahoma-qc:checked      ~ #oklahoma-tabs label[for="ctrl-oklahoma-qc"]      { background: #3a6abf; color: white; }
-    #ctrl-oklahoma-backlog:checked  ~ #oklahoma-tabs label[for="ctrl-oklahoma-backlog"] { background: #3a6abf; color: white; }
-    #ctrl-oklahoma-backlog:checked  ~ #oklahoma-panel-qc      { display: none; }
-    #ctrl-oklahoma-backlog:checked  ~ #oklahoma-panel-backlog  { display: block; }
-
-    #ctrl-uk-qc:checked      ~ #uk-tabs label[for="ctrl-uk-qc"]      { background: #3a6abf; color: white; }
-    #ctrl-uk-backlog:checked  ~ #uk-tabs label[for="ctrl-uk-backlog"] { background: #3a6abf; color: white; }
-    #ctrl-uk-backlog:checked  ~ #uk-panel-qc      { display: none; }
-    #ctrl-uk-backlog:checked  ~ #uk-panel-backlog  { display: block; }
-
-    #ctrl-puc-qc:checked      ~ #puc-tabs label[for="ctrl-puc-qc"]      { background: #3a6abf; color: white; }
-    #ctrl-puc-backlog:checked  ~ #puc-tabs label[for="ctrl-puc-backlog"] { background: #3a6abf; color: white; }
-    #ctrl-puc-backlog:checked  ~ #puc-panel-qc      { display: none; }
-    #ctrl-puc-backlog:checked  ~ #puc-panel-backlog  { display: block; }
+    /* ── Flex page: sub-tabs (All QC Sites, Distribution / Yield sub-tabs, per site) ── */
+    #ctrl-fyield-batch:checked ~ #fyield-tabs label[for="ctrl-fyield-batch"] { background: #3a6abf; color: white; }
+    #ctrl-fyield-site:checked ~ #fyield-tabs label[for="ctrl-fyield-site"] { background: #3a6abf; color: white; }
+    #ctrl-fyield-site:checked ~ #fyield-panel-batch { display: none; }
+    #ctrl-fyield-site:checked ~ #fyield-panel-site { display: block; }
+    #ctrl-fyield-bxs:checked ~ #fyield-tabs label[for="ctrl-fyield-bxs"] { background: #3a6abf; color: white; }
+    #ctrl-fyield-bxs:checked ~ #fyield-panel-batch { display: none; }
+    #ctrl-fyield-bxs:checked ~ #fyield-panel-bxs { display: block; }
+    #ctrl-fyield-cause:checked ~ #fyield-tabs label[for="ctrl-fyield-cause"] { background: #3a6abf; color: white; }
+    #ctrl-fyield-cause:checked ~ #fyield-panel-batch { display: none; }
+    #ctrl-fyield-cause:checked ~ #fyield-panel-cause { display: block; }
+    #ctrl-fdist-delivery:checked ~ #fdist-tabs label[for="ctrl-fdist-delivery"] { background: #3a6abf; color: white; }
+    #ctrl-fdist-qcready:checked ~ #fdist-tabs label[for="ctrl-fdist-qcready"] { background: #3a6abf; color: white; }
+    #ctrl-fdist-qcready:checked ~ #fdist-panel-delivery { display: none; }
+    #ctrl-fdist-qcready:checked ~ #fdist-panel-qcready { display: block; }
+    #ctrl-all-number:checked ~ #all-tabs label[for="ctrl-all-number"] { background: #3a6abf; color: white; }
+    #ctrl-all-dist:checked ~ #all-tabs label[for="ctrl-all-dist"] { background: #3a6abf; color: white; }
+    #ctrl-all-dist:checked ~ #all-panel-number { display: none; }
+    #ctrl-all-dist:checked ~ #all-panel-dist { display: block; }
+    #ctrl-all-yield:checked ~ #all-tabs label[for="ctrl-all-yield"] { background: #3a6abf; color: white; }
+    #ctrl-all-yield:checked ~ #all-panel-number { display: none; }
+    #ctrl-all-yield:checked ~ #all-panel-yield { display: block; }
+    #ctrl-all-time:checked ~ #all-tabs label[for="ctrl-all-time"] { background: #3a6abf; color: white; }
+    #ctrl-all-time:checked ~ #all-panel-number { display: none; }
+    #ctrl-all-time:checked ~ #all-panel-time { display: block; }
+    #ctrl-all-batch:checked ~ #all-tabs label[for="ctrl-all-batch"] { background: #3a6abf; color: white; }
+    #ctrl-all-batch:checked ~ #all-panel-number { display: none; }
+    #ctrl-all-batch:checked ~ #all-panel-batch { display: block; }
+    #ctrl-lecce-number:checked ~ #lecce-tabs label[for="ctrl-lecce-number"] { background: #3a6abf; color: white; }
+    #ctrl-lecce-qc:checked ~ #lecce-tabs label[for="ctrl-lecce-qc"] { background: #3a6abf; color: white; }
+    #ctrl-lecce-qc:checked ~ #lecce-panel-number { display: none; }
+    #ctrl-lecce-qc:checked ~ #lecce-panel-qc { display: block; }
+    #ctrl-lecce-backlog:checked ~ #lecce-tabs label[for="ctrl-lecce-backlog"] { background: #3a6abf; color: white; }
+    #ctrl-lecce-backlog:checked ~ #lecce-panel-number { display: none; }
+    #ctrl-lecce-backlog:checked ~ #lecce-panel-backlog { display: block; }
+    #ctrl-siegen-number:checked ~ #siegen-tabs label[for="ctrl-siegen-number"] { background: #3a6abf; color: white; }
+    #ctrl-siegen-qc:checked ~ #siegen-tabs label[for="ctrl-siegen-qc"] { background: #3a6abf; color: white; }
+    #ctrl-siegen-qc:checked ~ #siegen-panel-number { display: none; }
+    #ctrl-siegen-qc:checked ~ #siegen-panel-qc { display: block; }
+    #ctrl-siegen-backlog:checked ~ #siegen-tabs label[for="ctrl-siegen-backlog"] { background: #3a6abf; color: white; }
+    #ctrl-siegen-backlog:checked ~ #siegen-panel-number { display: none; }
+    #ctrl-siegen-backlog:checked ~ #siegen-panel-backlog { display: block; }
+    #ctrl-oklahoma-number:checked ~ #oklahoma-tabs label[for="ctrl-oklahoma-number"] { background: #3a6abf; color: white; }
+    #ctrl-oklahoma-qc:checked ~ #oklahoma-tabs label[for="ctrl-oklahoma-qc"] { background: #3a6abf; color: white; }
+    #ctrl-oklahoma-qc:checked ~ #oklahoma-panel-number { display: none; }
+    #ctrl-oklahoma-qc:checked ~ #oklahoma-panel-qc { display: block; }
+    #ctrl-oklahoma-backlog:checked ~ #oklahoma-tabs label[for="ctrl-oklahoma-backlog"] { background: #3a6abf; color: white; }
+    #ctrl-oklahoma-backlog:checked ~ #oklahoma-panel-number { display: none; }
+    #ctrl-oklahoma-backlog:checked ~ #oklahoma-panel-backlog { display: block; }
+    #ctrl-uk-number:checked ~ #uk-tabs label[for="ctrl-uk-number"] { background: #3a6abf; color: white; }
+    #ctrl-uk-qc:checked ~ #uk-tabs label[for="ctrl-uk-qc"] { background: #3a6abf; color: white; }
+    #ctrl-uk-qc:checked ~ #uk-panel-number { display: none; }
+    #ctrl-uk-qc:checked ~ #uk-panel-qc { display: block; }
+    #ctrl-uk-backlog:checked ~ #uk-tabs label[for="ctrl-uk-backlog"] { background: #3a6abf; color: white; }
+    #ctrl-uk-backlog:checked ~ #uk-panel-number { display: none; }
+    #ctrl-uk-backlog:checked ~ #uk-panel-backlog { display: block; }
+    #ctrl-puc-number:checked ~ #puc-tabs label[for="ctrl-puc-number"] { background: #3a6abf; color: white; }
+    #ctrl-puc-qc:checked ~ #puc-tabs label[for="ctrl-puc-qc"] { background: #3a6abf; color: white; }
+    #ctrl-puc-qc:checked ~ #puc-panel-number { display: none; }
+    #ctrl-puc-qc:checked ~ #puc-panel-qc { display: block; }
+    #ctrl-puc-backlog:checked ~ #puc-tabs label[for="ctrl-puc-backlog"] { background: #3a6abf; color: white; }
+    #ctrl-puc-backlog:checked ~ #puc-panel-number { display: none; }
+    #ctrl-puc-backlog:checked ~ #puc-panel-backlog { display: block; }
   </style>
 </head>
 <body>
@@ -1541,7 +1570,7 @@
   <input type="radio" name="flex-cluster" id="ctrl-fcluster-uk"       hidden>
   <input type="radio" name="flex-cluster" id="ctrl-fcluster-puc"      hidden>
   <div class="tab-bar" id="flex-cluster-tabs">
-    <label class="tab" for="ctrl-fcluster-all">All Clusters</label>
+    <label class="tab" for="ctrl-fcluster-all">All QC Sites</label>
     <label class="tab" for="ctrl-fcluster-lecce">INFN Lecce</label>
     <label class="tab" for="ctrl-fcluster-siegen">Siegen</label>
     <label class="tab" for="ctrl-fcluster-oklahoma">Oklahoma</label>
@@ -1549,217 +1578,322 @@
     <label class="tab" for="ctrl-fcluster-puc">PUC</label>
   </div>
 
-  <!-- ── All Clusters ── -->
+  <!-- ── All QC Sites ── -->
   <div id="flex-cluster-panel-all" class="flex-cluster-panel">
-    <input type="radio" name="all-tab" id="ctrl-all-delivery" checked hidden>
-    <input type="radio" name="all-tab" id="ctrl-all-qcready"  hidden>
-    <input type="radio" name="all-tab" id="ctrl-all-batch"    hidden>
+    <input type="radio" name="all-tab" id="ctrl-all-number" checked hidden>
+    <input type="radio" name="all-tab" id="ctrl-all-dist" hidden>
+    <input type="radio" name="all-tab" id="ctrl-all-yield" hidden>
+    <input type="radio" name="all-tab" id="ctrl-all-time" hidden>
+    <input type="radio" name="all-tab" id="ctrl-all-batch" hidden>
     <div class="tab-bar" id="all-tabs">
-      <label class="tab" for="ctrl-all-delivery">Delivery</label>
-      <label class="tab" for="ctrl-all-qcready">QC Ready</label>
+      <label class="tab" for="ctrl-all-number">Number of Flexes</label>
+      <label class="tab" for="ctrl-all-dist">Distribution</label>
+      <label class="tab" for="ctrl-all-yield">Yield</label>
+      <label class="tab" for="ctrl-all-time">Time to Completion</label>
       <label class="tab" for="ctrl-all-batch">Batch Status</label>
     </div>
-    <div id="all-panel-delivery">
+    <div id="all-panel-number">
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
-        <div class="panel flex-plot"><img src="plots/pcb/01_delivery_os_plus_is_bar.png"   alt="PCBs delivered — OS+IS bar"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/01_delivery_os_plus_is_cumul.png" alt="PCBs delivered — OS+IS cumulative"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/01_delivery_os_only_bar.png"      alt="OS PCBs delivered bar"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/01_delivery_os_only_cumul.png"    alt="OS PCBs delivered cumulative"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/01_delivery_is_only_bar.png"      alt="IS PCBs delivered bar"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/01_delivery_is_only_cumul.png"    alt="IS PCBs delivered cumulative"></div>
+        <div style="grid-column: 1 / -1; font-weight: 600; color: #444; margin-top: 6px;">All flexes (OS + IS)</div>
+        <div class="panel flex-plot"><img src="plots/flex_status_all_monthly.png" alt="All flexes per month"></div>
+        <div class="panel flex-plot"><img src="plots/flex_status_all.png" alt="All flexes cumulative"></div>
+        <div style="grid-column: 1 / -1; font-weight: 600; color: #444; margin-top: 6px;">OS flexes (L2–L4)</div>
+        <div class="panel flex-plot"><img src="plots/flex_status_L2_monthly.png" alt="OS flexes per month"></div>
+        <div class="panel flex-plot"><img src="plots/flex_status_L2.png" alt="OS flexes cumulative"></div>
+        <div style="grid-column: 1 / -1; font-weight: 600; color: #444; margin-top: 6px;">IS flexes (L1)</div>
+        <div class="panel flex-plot"><img src="plots/flex_status_L1_monthly.png" alt="IS flexes per month"></div>
+        <div class="panel flex-plot"><img src="plots/flex_status_L1.png" alt="IS flexes cumulative"></div>
       </div>
     </div>
-    <div id="all-panel-qcready" class="hidden">
+    <div id="all-panel-dist" class="hidden">
+      <input type="radio" name="fdist-tab" id="ctrl-fdist-delivery" checked hidden>
+      <input type="radio" name="fdist-tab" id="ctrl-fdist-qcready" hidden>
+      <div class="tab-bar" id="fdist-tabs">
+        <label class="tab" for="ctrl-fdist-delivery">Delivery</label>
+        <label class="tab" for="ctrl-fdist-qcready">QC Ready</label>
+      </div>
+      <div id="fdist-panel-delivery">
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
-        <div class="panel flex-plot"><img src="plots/pcb/02_qc_ready_os_plus_is_bar.png"   alt="PCBs QC ready — OS+IS bar"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/01_delivery_os_plus_is_bar.png" alt="PCBs delivered — OS+IS bar"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/01_delivery_os_plus_is_cumul.png" alt="PCBs delivered — OS+IS cumulative"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/01_delivery_os_only_bar.png" alt="OS PCBs delivered bar"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/01_delivery_os_only_cumul.png" alt="OS PCBs delivered cumulative"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/01_delivery_is_only_bar.png" alt="IS PCBs delivered bar"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/01_delivery_is_only_cumul.png" alt="IS PCBs delivered cumulative"></div>
+      </div>
+      </div>
+      <div id="fdist-panel-qcready" class="hidden">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
+        <div class="panel flex-plot"><img src="plots/pcb/02_qc_ready_os_plus_is_bar.png" alt="PCBs QC ready — OS+IS bar"></div>
         <div class="panel flex-plot"><img src="plots/pcb/02_qc_ready_os_plus_is_cumul.png" alt="PCBs QC ready — OS+IS cumulative"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/02_qc_ready_os_only_bar.png"      alt="OS PCBs QC ready bar"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/02_qc_ready_os_only_cumul.png"    alt="OS PCBs QC ready cumulative"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/02_qc_ready_is_only_bar.png"      alt="IS PCBs QC ready bar"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/02_qc_ready_is_only_cumul.png"    alt="IS PCBs QC ready cumulative"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/02_qc_ready_os_only_bar.png" alt="OS PCBs QC ready bar"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/02_qc_ready_os_only_cumul.png" alt="OS PCBs QC ready cumulative"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/02_qc_ready_is_only_bar.png" alt="IS PCBs QC ready bar"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/02_qc_ready_is_only_cumul.png" alt="IS PCBs QC ready cumulative"></div>
+      </div>
+      </div>
+    </div>
+    <div id="all-panel-yield" class="hidden">
+      <input type="radio" name="fyield-tab" id="ctrl-fyield-batch" checked hidden>
+      <input type="radio" name="fyield-tab" id="ctrl-fyield-site" hidden>
+      <input type="radio" name="fyield-tab" id="ctrl-fyield-bxs" hidden>
+      <input type="radio" name="fyield-tab" id="ctrl-fyield-cause" hidden>
+      <div class="tab-bar" id="fyield-tabs">
+        <label class="tab" for="ctrl-fyield-batch">Yield by Batch</label>
+        <label class="tab" for="ctrl-fyield-site">Yield by Site</label>
+        <label class="tab" for="ctrl-fyield-bxs">Batch × Site</label>
+        <label class="tab" for="ctrl-fyield-cause">Breakdown by Cause</label>
+      </div>
+      <div id="fyield-panel-batch">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
+        <div class="panel flex-plot" style="grid-column: 1 / -1; max-width: 1300px; justify-self: center; width: 100%;"><img src="plots/pcb/07_yield_by_batch.png" alt="Flex QC yield by batch"></div>
+      </div>
+      </div>
+      <div id="fyield-panel-site" class="hidden">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
+        <div class="panel flex-plot"><img src="plots/pcb/07_yield_by_site.png" alt="Flex QC yield by site"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/07_yield_by_site_quarter.png" alt="Flex QC yield by site and delivery quarter"></div>
+      </div>
+      </div>
+      <div id="fyield-panel-bxs" class="hidden">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
+        <div class="panel flex-plot" style="grid-column: 1 / -1; max-width: 1300px; justify-self: center; width: 100%;"><img src="plots/pcb/07_yield_batch_x_site.png" alt="Flex QC yield, site × batch"></div>
+      </div>
+      </div>
+      <div id="fyield-panel-cause" class="hidden">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
+        <div class="panel flex-plot"><img src="plots/pcb/07_causes_by_site.png" alt="Flex QC failures by cause and site"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/07_causes_by_batch.png" alt="Flex QC failures by cause and batch"></div>
+      </div>
+      </div>
+    </div>
+    <div id="all-panel-time" class="hidden">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
+        <div class="panel flex-plot"><img src="plots/pcb/08_time_qc_km.png" alt="Time from delivery to QC decision (Kaplan-Meier)"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/08_time_legs.png" alt="Median days per leg and QC site"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/08_time_within.png" alt="Share decided within 60 days"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/08_time_open_age.png" alt="Open QC backlog by age"></div>
       </div>
     </div>
     <div id="all-panel-batch" class="hidden">
-      <div class="grid">
-        <div class="grid-item"><div class="label">N6</div><img src="plots/pcb/05_batch_N6_status.png" alt="Batch N6"></div>
-        <div class="grid-item"><div class="label">Dummybatch N4/N5 Chile</div><img src="plots/pcb/05_batch_Dummybatch_N4_N5_Chile_status.png" alt="Dummybatch N4/N5 Chile"></div>
-        <div class="grid-item"><div class="label">Tecnomec 352 (in transit)</div><img src="plots/pcb/05_batch_Pixel_Bare_PCB_Tecnomec_Production_352_InTransittoNorbit_status.png" alt="Tecnomec 352"></div>
-        <div class="grid-item"><div class="label">GO3</div><img src="plots/pcb/05_batch_GO3_status.png" alt="Batch GO3"></div>
-        <div class="grid-item"><div class="label">N5</div><img src="plots/pcb/05_batch_N5_status.png" alt="Batch N5"></div>
-        <div class="grid-item"><div class="label">N4</div><img src="plots/pcb/05_batch_N4_status.png" alt="Batch N4"></div>
-        <div class="grid-item"><div class="label">N3</div><img src="plots/pcb/05_batch_N3_status.png" alt="Batch N3"></div>
-        <div class="grid-item"><div class="label">GO2</div><img src="plots/pcb/05_batch_GO2_status.png" alt="Batch GO2"></div>
-        <div class="grid-item"><div class="label">Tecnomec 349 (in transit)</div><img src="plots/pcb/05_batch_Pixel_Bare_PCB_Tecnomec_Production_349_InTransittoNorbit__status.png" alt="Tecnomec 349"></div>
-        <div class="grid-item"><div class="label">Tecnomec 464 (in transit)</div><img src="plots/pcb/05_batch__Pixel_Bare_PCB_Tecnomec_Production_464_InTransittoNorbit_status.png" alt="Tecnomec 464"></div>
-        <div class="grid-item"><div class="label">GO1</div><img src="plots/pcb/05_batch_GO1_status.png" alt="Batch GO1"></div>
-        <div class="grid-item"><div class="label">N2</div><img src="plots/pcb/05_batch_N2_status.png" alt="Batch N2"></div>
-        <div class="grid-item"><div class="label">N1</div><img src="plots/pcb/05_batch_N1_status.png" alt="Batch N1"></div>
-        <div class="grid-item"><div class="label">GO0</div><img src="plots/pcb/05_batch_GO0_status.png" alt="Batch GO0"></div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
+        <!-- PCB-BATCH-GRID-START -->
+        <div class="grid-item"><div class="label">N12a (Norbit, populated 02 Oct 2026): 538 PCBs, 0% decided, 0 assembled</div><img src="plots/pcb/05_batch_N12a_status.png" alt="Batch N12a"></div>
+        <div class="grid-item"><div class="label">N11 (Norbit, populated 16 Sep 2026): 727 PCBs, 11% decided, yield 77%, 0 assembled</div><img src="plots/pcb/05_batch_N11_status.png" alt="Batch N11"></div>
+        <div class="grid-item"><div class="label">HR2 (HR, populated 15 Sep 2026): 250 PCBs, 36% decided, yield 91%, 0 assembled</div><img src="plots/pcb/05_batch_HR2_status.png" alt="Batch HR2"></div>
+        <div class="grid-item"><div class="label">HR1 (HR, populated 27 Jul 2026): 234 PCBs, 95% decided, yield 77%, 12 assembled</div><img src="plots/pcb/05_batch_HR1_status.png" alt="Batch HR1"></div>
+        <div class="grid-item"><div class="label">N10b (Norbit, populated 16 Jul 2026): 324 PCBs, 100% decided, yield 81%, 53 assembled</div><img src="plots/pcb/05_batch_N10b_status.png" alt="Batch N10b"></div>
+        <div class="grid-item"><div class="label">N10a (Norbit, populated 30 Jun 2026): 605 PCBs, 100% decided, yield 65%, 272 assembled</div><img src="plots/pcb/05_batch_N10a_status.png" alt="Batch N10a"></div>
+        <div class="grid-item"><div class="label">N9 (Norbit, populated 17 Jun 2026): 417 PCBs, 100% decided, yield 69%, 284 assembled</div><img src="plots/pcb/05_batch_N9_status.png" alt="Batch N9"></div>
+        <div class="grid-item"><div class="label">N8 (Norbit, populated 10 Jun 2026): 400 PCBs, 100% decided, yield 78%, 284 assembled</div><img src="plots/pcb/05_batch_N8_status.png" alt="Batch N8"></div>
+        <div class="grid-item"><div class="label">NA (Norbit, no batch number, populated 29 May 2026): 496 PCBs, 90% decided, yield 92%, 317 assembled</div><img src="plots/pcb/05_batch_NA_status.png" alt="Batch NA"></div>
+        <div class="grid-item"><div class="label">N7 (Norbit, populated 19 May 2026): 398 PCBs, 100% decided, yield 80%, 316 assembled</div><img src="plots/pcb/05_batch_N7_status.png" alt="Batch N7"></div>
+        <div class="grid-item"><div class="label">GO3 (GO, populated 06 Feb 2026): 1247 PCBs, 81% decided, yield 81%, 648 assembled</div><img src="plots/pcb/05_batch_GO3_status.png" alt="Batch GO3"></div>
+        <div class="grid-item"><div class="label">N6 (Norbit, populated 04 Feb 2026): 330 PCBs, 99% decided, yield 69%, 216 assembled</div><img src="plots/pcb/05_batch_N6_status.png" alt="Batch N6"></div>
+        <div class="grid-item"><div class="label">N4+N5 Chile (Norbit, populated 08 Jan 2026): 273 PCBs, 100% decided, yield 73%, 182 assembled</div><img src="plots/pcb/05_batch_N4_N5_Chile_status.png" alt="Batch N4+N5 Chile"></div>
+        <div class="grid-item"><div class="label">N5 (Norbit, populated 08 Jan 2026): 320 PCBs, 100% decided, yield 77%, 231 assembled</div><img src="plots/pcb/05_batch_N5_status.png" alt="Batch N5"></div>
+        <div class="grid-item"><div class="label">N4 (Norbit, populated 09 Dec 2025): 239 PCBs, 100% decided, yield 85%, 198 assembled</div><img src="plots/pcb/05_batch_N4_status.png" alt="Batch N4"></div>
+        <div class="grid-item"><div class="label">N3 (Norbit, populated 24 Nov 2025): 356 PCBs, 99% decided, yield 76%, 261 assembled</div><img src="plots/pcb/05_batch_N3_status.png" alt="Batch N3"></div>
+        <div class="grid-item"><div class="label">GO2 (GO, populated 10 Nov 2025): 1388 PCBs, 98% decided, yield 73%, 799 assembled</div><img src="plots/pcb/05_batch_GO2_status.png" alt="Batch GO2"></div>
+        <div class="grid-item"><div class="label">GO1 (GO, populated 01 Aug 2025): 677 PCBs, 100% decided, yield 76%, 375 assembled</div><img src="plots/pcb/05_batch_GO1_status.png" alt="Batch GO1"></div>
+        <div class="grid-item"><div class="label">N2 (Norbit, populated 16 Jul 2025): 317 PCBs, 98% decided, yield 49%, 156 assembled</div><img src="plots/pcb/05_batch_N2_status.png" alt="Batch N2"></div>
+        <div class="grid-item"><div class="label">N1 (Norbit, populated 26 Jun 2025): 465 PCBs, 98% decided, yield 68%, 304 assembled</div><img src="plots/pcb/05_batch_N1_status.png" alt="Batch N1"></div>
+        <div class="grid-item"><div class="label">GO0 (GO, populated 01 Nov 2024): 406 PCBs, 95% decided, yield 97%, 359 assembled</div><img src="plots/pcb/05_batch_GO0_status.png" alt="Batch GO0"></div>
+        <!-- PCB-BATCH-GRID-END -->
       </div>
     </div>
   </div>
 
   <!-- ── INFN Lecce ── -->
   <div id="flex-cluster-panel-lecce" class="flex-cluster-panel">
-    <input type="radio" name="lecce-tab" id="ctrl-lecce-qc"      checked hidden>
-    <input type="radio" name="lecce-tab" id="ctrl-lecce-backlog"  hidden>
+    <input type="radio" name="lecce-tab" id="ctrl-lecce-number" checked hidden>
+    <input type="radio" name="lecce-tab" id="ctrl-lecce-qc" hidden>
+    <input type="radio" name="lecce-tab" id="ctrl-lecce-backlog" hidden>
     <div class="tab-bar" id="lecce-tabs">
+      <label class="tab" for="ctrl-lecce-number">Number of Flexes</label>
       <label class="tab" for="ctrl-lecce-qc">QC Outcome</label>
       <label class="tab" for="ctrl-lecce-backlog">Backlog</label>
     </div>
-    <div id="lecce-panel-qc">
+    <div id="lecce-panel-number">
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
-        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_all_INFN_LECCE.png"       alt="INFN Lecce — QC per month, OS+IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_all_INFN_LECCE.png"    alt="INFN Lecce — Cumulative QC, OS+IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_os_INFN_LECCE.png"        alt="INFN Lecce — QC per month, OS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_os_INFN_LECCE.png"     alt="INFN Lecce — Cumulative QC, OS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_is_INFN_LECCE.png"        alt="INFN Lecce — QC per month, IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_is_INFN_LECCE.png"     alt="INFN Lecce — Cumulative QC, IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_norbit_INFN_LECCE.png"    alt="INFN Lecce — QC per month, Norbit"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_norbit_INFN_LECCE.png" alt="INFN Lecce — Cumulative QC, Norbit"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_go_INFN_LECCE.png"        alt="INFN Lecce — QC per month, GO"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_go_INFN_LECCE.png"     alt="INFN Lecce — Cumulative QC, GO"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/flex_status_all_INFN_LECCE_monthly.png" alt="INFN Lecce — flexes per month"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/flex_status_all_INFN_LECCE.png" alt="INFN Lecce — flexes cumulative"></div>
+      </div>
+    </div>
+    <div id="lecce-panel-qc" class="hidden">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
+        <div style="grid-column: 1 / -1; font-weight: 600; color: #444; margin-top: 6px;">OS + IS</div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_all_INFN_LECCE.png" alt="INFN Lecce — QC per month, OS+IS"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_all_INFN_LECCE.png" alt="INFN Lecce — cumulative QC, OS+IS"></div>
+        <div style="grid-column: 1 / -1; font-weight: 600; color: #444; margin-top: 6px;">OS</div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_os_INFN_LECCE.png" alt="INFN Lecce — QC per month, OS"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_os_INFN_LECCE.png" alt="INFN Lecce — cumulative QC, OS"></div>
+        <div style="grid-column: 1 / -1; font-weight: 600; color: #444; margin-top: 6px;">By vendor (Norbit / GO / HR)</div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_vendor_INFN_LECCE.png" alt="INFN Lecce — QC per month by vendor"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_vendor_INFN_LECCE.png" alt="INFN Lecce — cumulative QC by vendor"></div>
       </div>
     </div>
     <div id="lecce-panel-backlog" class="hidden">
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
         <div class="panel flex-plot"><img src="plots/pcb/04_backlog_os_plus_is_INFN_LECCE.png" alt="INFN Lecce — backlog, OS+IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_os_only_INFN_LECCE.png"    alt="INFN Lecce — backlog, OS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_is_only_INFN_LECCE.png"    alt="INFN Lecce — backlog, IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_norbit_INFN_LECCE.png"     alt="INFN Lecce — backlog, Norbit"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_go_INFN_LECCE.png"         alt="INFN Lecce — backlog, GO"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_os_only_INFN_LECCE.png" alt="INFN Lecce — backlog, OS"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_vendor_INFN_LECCE.png" alt="INFN Lecce — backlog by vendor"></div>
       </div>
     </div>
   </div>
 
   <!-- ── Siegen ── -->
   <div id="flex-cluster-panel-siegen" class="flex-cluster-panel">
-    <input type="radio" name="siegen-tab" id="ctrl-siegen-qc"      checked hidden>
-    <input type="radio" name="siegen-tab" id="ctrl-siegen-backlog"  hidden>
+    <input type="radio" name="siegen-tab" id="ctrl-siegen-number" checked hidden>
+    <input type="radio" name="siegen-tab" id="ctrl-siegen-qc" hidden>
+    <input type="radio" name="siegen-tab" id="ctrl-siegen-backlog" hidden>
     <div class="tab-bar" id="siegen-tabs">
+      <label class="tab" for="ctrl-siegen-number">Number of Flexes</label>
       <label class="tab" for="ctrl-siegen-qc">QC Outcome</label>
       <label class="tab" for="ctrl-siegen-backlog">Backlog</label>
     </div>
-    <div id="siegen-panel-qc">
+    <div id="siegen-panel-number">
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
-        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_all_SIEGEN.png"       alt="Siegen — QC per month, OS+IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_all_SIEGEN.png"    alt="Siegen — Cumulative QC, OS+IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_os_SIEGEN.png"        alt="Siegen — QC per month, OS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_os_SIEGEN.png"     alt="Siegen — Cumulative QC, OS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_is_SIEGEN.png"        alt="Siegen — QC per month, IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_is_SIEGEN.png"     alt="Siegen — Cumulative QC, IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_norbit_SIEGEN.png"    alt="Siegen — QC per month, Norbit"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_norbit_SIEGEN.png" alt="Siegen — Cumulative QC, Norbit"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_go_SIEGEN.png"        alt="Siegen — QC per month, GO"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_go_SIEGEN.png"     alt="Siegen — Cumulative QC, GO"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/flex_status_all_SIEGEN_monthly.png" alt="Siegen — flexes per month"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/flex_status_all_SIEGEN.png" alt="Siegen — flexes cumulative"></div>
+      </div>
+    </div>
+    <div id="siegen-panel-qc" class="hidden">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
+        <div style="grid-column: 1 / -1; font-weight: 600; color: #444; margin-top: 6px;">OS + IS</div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_all_SIEGEN.png" alt="Siegen — QC per month, OS+IS"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_all_SIEGEN.png" alt="Siegen — cumulative QC, OS+IS"></div>
+        <div style="grid-column: 1 / -1; font-weight: 600; color: #444; margin-top: 6px;">OS</div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_os_SIEGEN.png" alt="Siegen — QC per month, OS"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_os_SIEGEN.png" alt="Siegen — cumulative QC, OS"></div>
+        <div style="grid-column: 1 / -1; font-weight: 600; color: #444; margin-top: 6px;">By vendor (Norbit / GO / HR)</div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_vendor_SIEGEN.png" alt="Siegen — QC per month by vendor"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_vendor_SIEGEN.png" alt="Siegen — cumulative QC by vendor"></div>
       </div>
     </div>
     <div id="siegen-panel-backlog" class="hidden">
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
         <div class="panel flex-plot"><img src="plots/pcb/04_backlog_os_plus_is_SIEGEN.png" alt="Siegen — backlog, OS+IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_os_only_SIEGEN.png"    alt="Siegen — backlog, OS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_is_only_SIEGEN.png"    alt="Siegen — backlog, IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_norbit_SIEGEN.png"     alt="Siegen — backlog, Norbit"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_go_SIEGEN.png"         alt="Siegen — backlog, GO"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_os_only_SIEGEN.png" alt="Siegen — backlog, OS"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_vendor_SIEGEN.png" alt="Siegen — backlog by vendor"></div>
       </div>
     </div>
   </div>
 
   <!-- ── Oklahoma ── -->
   <div id="flex-cluster-panel-oklahoma" class="flex-cluster-panel">
-    <input type="radio" name="oklahoma-tab" id="ctrl-oklahoma-qc"      checked hidden>
-    <input type="radio" name="oklahoma-tab" id="ctrl-oklahoma-backlog"  hidden>
+    <input type="radio" name="oklahoma-tab" id="ctrl-oklahoma-number" checked hidden>
+    <input type="radio" name="oklahoma-tab" id="ctrl-oklahoma-qc" hidden>
+    <input type="radio" name="oklahoma-tab" id="ctrl-oklahoma-backlog" hidden>
     <div class="tab-bar" id="oklahoma-tabs">
+      <label class="tab" for="ctrl-oklahoma-number">Number of Flexes</label>
       <label class="tab" for="ctrl-oklahoma-qc">QC Outcome</label>
       <label class="tab" for="ctrl-oklahoma-backlog">Backlog</label>
     </div>
-    <div id="oklahoma-panel-qc">
+    <div id="oklahoma-panel-number">
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
-        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_all_OKLAHOMA.png"       alt="Oklahoma — QC per month, OS+IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_all_OKLAHOMA.png"    alt="Oklahoma — Cumulative QC, OS+IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_os_OKLAHOMA.png"        alt="Oklahoma — QC per month, OS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_os_OKLAHOMA.png"     alt="Oklahoma — Cumulative QC, OS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_is_OKLAHOMA.png"        alt="Oklahoma — QC per month, IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_is_OKLAHOMA.png"     alt="Oklahoma — Cumulative QC, IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_norbit_OKLAHOMA.png"    alt="Oklahoma — QC per month, Norbit"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_norbit_OKLAHOMA.png" alt="Oklahoma — Cumulative QC, Norbit"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_go_OKLAHOMA.png"        alt="Oklahoma — QC per month, GO"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_go_OKLAHOMA.png"     alt="Oklahoma — Cumulative QC, GO"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/flex_status_all_OKLAHOMA_monthly.png" alt="Oklahoma — flexes per month"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/flex_status_all_OKLAHOMA.png" alt="Oklahoma — flexes cumulative"></div>
+      </div>
+    </div>
+    <div id="oklahoma-panel-qc" class="hidden">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
+        <div style="grid-column: 1 / -1; font-weight: 600; color: #444; margin-top: 6px;">OS + IS</div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_all_OKLAHOMA.png" alt="Oklahoma — QC per month, OS+IS"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_all_OKLAHOMA.png" alt="Oklahoma — cumulative QC, OS+IS"></div>
+        <div style="grid-column: 1 / -1; font-weight: 600; color: #444; margin-top: 6px;">OS</div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_os_OKLAHOMA.png" alt="Oklahoma — QC per month, OS"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_os_OKLAHOMA.png" alt="Oklahoma — cumulative QC, OS"></div>
+        <div style="grid-column: 1 / -1; font-weight: 600; color: #444; margin-top: 6px;">IS</div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_is_OKLAHOMA.png" alt="Oklahoma — QC per month, IS"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_is_OKLAHOMA.png" alt="Oklahoma — cumulative QC, IS"></div>
+        <div style="grid-column: 1 / -1; font-weight: 600; color: #444; margin-top: 6px;">By vendor (Norbit / GO / HR)</div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_vendor_OKLAHOMA.png" alt="Oklahoma — QC per month by vendor"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_vendor_OKLAHOMA.png" alt="Oklahoma — cumulative QC by vendor"></div>
       </div>
     </div>
     <div id="oklahoma-panel-backlog" class="hidden">
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
         <div class="panel flex-plot"><img src="plots/pcb/04_backlog_os_plus_is_OKLAHOMA.png" alt="Oklahoma — backlog, OS+IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_os_only_OKLAHOMA.png"    alt="Oklahoma — backlog, OS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_is_only_OKLAHOMA.png"    alt="Oklahoma — backlog, IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_norbit_OKLAHOMA.png"     alt="Oklahoma — backlog, Norbit"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_go_OKLAHOMA.png"         alt="Oklahoma — backlog, GO"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_os_only_OKLAHOMA.png" alt="Oklahoma — backlog, OS"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_is_only_OKLAHOMA.png" alt="Oklahoma — backlog, IS"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_vendor_OKLAHOMA.png" alt="Oklahoma — backlog by vendor"></div>
       </div>
     </div>
   </div>
 
   <!-- ── UK ── -->
   <div id="flex-cluster-panel-uk" class="flex-cluster-panel">
-    <input type="radio" name="uk-tab" id="ctrl-uk-qc"      checked hidden>
-    <input type="radio" name="uk-tab" id="ctrl-uk-backlog"  hidden>
+    <input type="radio" name="uk-tab" id="ctrl-uk-number" checked hidden>
+    <input type="radio" name="uk-tab" id="ctrl-uk-qc" hidden>
+    <input type="radio" name="uk-tab" id="ctrl-uk-backlog" hidden>
     <div class="tab-bar" id="uk-tabs">
+      <label class="tab" for="ctrl-uk-number">Number of Flexes</label>
       <label class="tab" for="ctrl-uk-qc">QC Outcome</label>
       <label class="tab" for="ctrl-uk-backlog">Backlog</label>
     </div>
-    <div id="uk-panel-qc">
+    <div id="uk-panel-number">
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
-        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_all_UK.png"       alt="UK — QC per month, OS+IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_all_UK.png"    alt="UK — Cumulative QC, OS+IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_os_UK.png"        alt="UK — QC per month, OS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_os_UK.png"     alt="UK — Cumulative QC, OS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_is_UK.png"        alt="UK — QC per month, IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_is_UK.png"     alt="UK — Cumulative QC, IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_norbit_UK.png"    alt="UK — QC per month, Norbit"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_norbit_UK.png" alt="UK — Cumulative QC, Norbit"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_go_UK.png"        alt="UK — QC per month, GO"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_go_UK.png"     alt="UK — Cumulative QC, GO"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/flex_status_all_UK_monthly.png" alt="UK — flexes per month"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/flex_status_all_UK.png" alt="UK — flexes cumulative"></div>
+      </div>
+    </div>
+    <div id="uk-panel-qc" class="hidden">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
+        <div style="grid-column: 1 / -1; font-weight: 600; color: #444; margin-top: 6px;">OS + IS</div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_all_UK.png" alt="UK — QC per month, OS+IS"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_all_UK.png" alt="UK — cumulative QC, OS+IS"></div>
+        <div style="grid-column: 1 / -1; font-weight: 600; color: #444; margin-top: 6px;">OS</div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_os_UK.png" alt="UK — QC per month, OS"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_os_UK.png" alt="UK — cumulative QC, OS"></div>
+        <div style="grid-column: 1 / -1; font-weight: 600; color: #444; margin-top: 6px;">By vendor (Norbit / GO / HR)</div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_vendor_UK.png" alt="UK — QC per month by vendor"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_vendor_UK.png" alt="UK — cumulative QC by vendor"></div>
       </div>
     </div>
     <div id="uk-panel-backlog" class="hidden">
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
         <div class="panel flex-plot"><img src="plots/pcb/04_backlog_os_plus_is_UK.png" alt="UK — backlog, OS+IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_os_only_UK.png"    alt="UK — backlog, OS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_is_only_UK.png"    alt="UK — backlog, IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_norbit_UK.png"     alt="UK — backlog, Norbit"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_go_UK.png"         alt="UK — backlog, GO"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_os_only_UK.png" alt="UK — backlog, OS"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_vendor_UK.png" alt="UK — backlog by vendor"></div>
       </div>
     </div>
   </div>
 
   <!-- ── PUC ── -->
   <div id="flex-cluster-panel-puc" class="flex-cluster-panel">
-    <input type="radio" name="puc-tab" id="ctrl-puc-qc"      checked hidden>
-    <input type="radio" name="puc-tab" id="ctrl-puc-backlog"  hidden>
+    <input type="radio" name="puc-tab" id="ctrl-puc-number" checked hidden>
+    <input type="radio" name="puc-tab" id="ctrl-puc-qc" hidden>
+    <input type="radio" name="puc-tab" id="ctrl-puc-backlog" hidden>
     <div class="tab-bar" id="puc-tabs">
+      <label class="tab" for="ctrl-puc-number">Number of Flexes</label>
       <label class="tab" for="ctrl-puc-qc">QC Outcome</label>
       <label class="tab" for="ctrl-puc-backlog">Backlog</label>
     </div>
-    <div id="puc-panel-qc">
+    <div id="puc-panel-number">
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
-        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_all_PUC.png"       alt="PUC — QC per month, OS+IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_all_PUC.png"    alt="PUC — Cumulative QC, OS+IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_os_PUC.png"        alt="PUC — QC per month, OS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_os_PUC.png"     alt="PUC — Cumulative QC, OS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_is_PUC.png"        alt="PUC — QC per month, IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_is_PUC.png"     alt="PUC — Cumulative QC, IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_norbit_PUC.png"    alt="PUC — QC per month, Norbit"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_norbit_PUC.png" alt="PUC — Cumulative QC, Norbit"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_go_PUC.png"        alt="PUC — QC per month, GO"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_go_PUC.png"     alt="PUC — Cumulative QC, GO"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/flex_status_all_PUC_monthly.png" alt="PUC — flexes per month"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/flex_status_all_PUC.png" alt="PUC — flexes cumulative"></div>
+      </div>
+    </div>
+    <div id="puc-panel-qc" class="hidden">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
+        <div style="grid-column: 1 / -1; font-weight: 600; color: #444; margin-top: 6px;">OS + IS</div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_all_PUC.png" alt="PUC — QC per month, OS+IS"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_all_PUC.png" alt="PUC — cumulative QC, OS+IS"></div>
+        <div style="grid-column: 1 / -1; font-weight: 600; color: #444; margin-top: 6px;">OS</div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_os_PUC.png" alt="PUC — QC per month, OS"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_os_PUC.png" alt="PUC — cumulative QC, OS"></div>
+        <div style="grid-column: 1 / -1; font-weight: 600; color: #444; margin-top: 6px;">By vendor (Norbit / GO / HR)</div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_monthly_qc_vendor_PUC.png" alt="PUC — QC per month by vendor"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/03_cumulative_qc_vendor_PUC.png" alt="PUC — cumulative QC by vendor"></div>
       </div>
     </div>
     <div id="puc-panel-backlog" class="hidden">
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
         <div class="panel flex-plot"><img src="plots/pcb/04_backlog_os_plus_is_PUC.png" alt="PUC — backlog, OS+IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_os_only_PUC.png"    alt="PUC — backlog, OS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_is_only_PUC.png"    alt="PUC — backlog, IS"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_norbit_PUC.png"     alt="PUC — backlog, Norbit"></div>
-        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_go_PUC.png"         alt="PUC — backlog, GO"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_os_only_PUC.png" alt="PUC — backlog, OS"></div>
+        <div class="panel flex-plot"><img src="plots/pcb/04_backlog_vendor_PUC.png" alt="PUC — backlog by vendor"></div>
       </div>
     </div>
   </div>

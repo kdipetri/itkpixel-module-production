@@ -1,769 +1,458 @@
 #!/usr/bin/env python3
 """
-Generates all plots, tables, and printouts from the preprocessed cache
-produced by preprocess_pcb.py.  Outputs are written to web/plots/pcb/.
+Generates all flex QC plots, tables, and printouts into web/plots/pcb/ (the website's Flexes page), and fills
+the Batch Status grid of web/index.html between <!-- PCB-BATCH-GRID-START/END -->.
 
-Run preprocess_pcb.py first to populate cache/pcb_data.json.
+By default the input is built from data/df_pixel_flex.parquet (pcb_parquet.build_pcb_data; `make data`
+refreshes it), so no PDB access is needed. --pdb-cache reads cache/pcb_data.json written by preprocess_pcb.py
+(ITk PDB via itkdb) instead, e.g. to cross-check.
+
+Outputs (file names are what web/index.html links):
+  01_delivery_{os_plus_is,os_only,is_only}_{bar,cumul}.png   PCBs delivered to the QC sites, per month / cumulative
+  02_qc_ready_{os_plus_is,os_only,is_only}_{bar,cumul}.png   PCBs reaching PCB_READY_FOR_MODULE
+  03_{monthly,cumulative}_qc_{all,os,is,norbit,go}_<SITE>.png QC outcomes per site (ready / unhappy / graveyard)
+  04_backlog_{os_plus_is,os_only,is_only,norbit,go}_<SITE>.png PCBs delivered but without a QC decision
+  05_batch_<KEY>_status.png / _table.csv                      per populated batch: status per QC site
+  01_/02_ CSV tables, 02_batch_summary_*.csv, 02_pcb_ready_summary.txt, 06_v11_bom_check.txt
+QC outcome per PCB: graveyard if it has a PCB/GRAVEYARD sign-off, else unhappy if UNHAPPY, else ready if
+PCB_READY_FOR_MODULE (dated by that sign-off's month); the 02_qc_ready plots count every READY sign-off.
+Months before START are folded into the first month of the cumulative plots and left out of the monthly ones.
 """
 
 import io
 import json
 import os
 import re
-from collections import defaultdict
-from datetime import datetime as dt
+import sys
+from pathlib import Path
 
 import matplotlib
 matplotlib.use('Agg')
+import matplotlib.dates
+import matplotlib.patheffects as pe
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-plt.rcParams.update({
-    "font.size":        14,
-    "axes.titlesize":   16,
-    "axes.labelsize":   16,
-    "legend.fontsize":  14,
-    "xtick.labelsize":  14,
-    "ytick.labelsize":  14,
-})
-plt.style.use("seaborn-v0_8-whitegrid")
-
-from itkprod.paths import CACHE, PLOTS
+from itkprod.paths import CACHE, INDEX_HTML, PLOTS
+from pcb_parquet import (OUTCOME_COLOR, SITE_COLOR, SITE_LABEL, SITE_ORDER, VENDOR_COLOR, batch_date, batch_family,
+                         batch_key, batch_label, pcb_frame, safe)
 
 CACHE_FILE = os.path.join(CACHE, 'pcb_data.json')
 OUTPUT_DIR = os.path.join(PLOTS, 'pcb')   # website: web/plots/pcb/
 os.makedirs(OUTPUT_DIR, exist_ok=True)
+START = pd.Period('2025-01', 'M')
+
+# ── style ────────────────────────────────────────────────────────────────────
+INK, INK2, GRID, AXIS = '#191919', '#666666', '#e7e7e7', '#c2c2c2'
+ASSEMBLED = 'Assembled into modules'
+HALO = [pe.withStroke(linewidth=3, foreground='white')]
+LINE_STYLE = {'Delivered': dict(color=INK, linewidth=1, linestyle=':', marker='o', markersize=5),
+              ASSEMBLED: dict(color='#6a4ce2', linewidth=1.8, linestyle='--', marker='D', markersize=4)}
+plt.rcParams.update({
+    'font.size': 12, 'axes.titlesize': 14, 'axes.labelsize': 12, 'legend.fontsize': 11,
+    'xtick.labelsize': 10, 'ytick.labelsize': 11, 'axes.edgecolor': AXIS, 'axes.labelcolor': INK2,
+    'xtick.color': INK2, 'ytick.color': INK2, 'axes.titlecolor': INK, 'axes.spines.top': False,
+    'axes.spines.right': False, 'axes.grid': True, 'axes.grid.axis': 'y', 'grid.color': GRID,
+    'grid.linewidth': 0.8, 'axes.axisbelow': True, 'legend.frameon': False, 'savefig.dpi': 150,
+    'savefig.bbox': 'tight', 'figure.facecolor': 'white',
+})
+
 
 def out(name):
     return os.path.join(OUTPUT_DIR, name)
 
-# ── load cache ────────────────────────────────────────────────────────────────
 
-if not os.path.exists(CACHE_FILE):
-    raise SystemExit(
-        f"Cache not found: {CACHE_FILE}\n"
-        "Run preprocess_pcb.py first to fetch data from the ITk PDB."
-    )
+# ── load input ────────────────────────────────────────────────────────────────
 
-print(f"Loading cache from {CACHE_FILE}...")
-with open(CACHE_FILE) as f:
-    cache = json.load(f)
+if '--pdb-cache' in sys.argv:
+    if not os.path.exists(CACHE_FILE):
+        raise SystemExit(f"Cache not found: {CACHE_FILE}\n"
+                         "Run preprocess_pcb.py first to fetch data from the ITk PDB.")
+    print(f"Loading PDB cache from {CACHE_FILE}...")
+    with open(CACHE_FILE) as f:
+        cache = json.load(f)
+else:
+    from pcb_parquet import FLEX_PARQUET, build_pcb_data, write_summaries
+    print(f"Building flex QC data from {FLEX_PARQUET}...")
+    cache = build_pcb_data()
+    write_summaries(cache)
 
-timestamp        = cache["timestamp"]
+timestamp = cache["timestamp"]
 grouped_shipments = cache["grouped_shipments"]
-pcb_ready_info   = cache["pcb_ready_info"]
+pcb_ready_info = cache["pcb_ready_info"]
 print(f"  data extracted on: {timestamp}")
+sites = [s for s in SITE_ORDER if s in grouped_shipments] + [s for s in grouped_shipments if s not in SITE_ORDER]
+for i, s in enumerate(sites):
+    SITE_LABEL.setdefault(s, s)
+    SITE_COLOR.setdefault(s, plt.cm.tab10(i))
+END = pd.Period(timestamp[:7], 'M')
+MONTHS = pd.period_range(START, END, freq='M')
 
-# ── rebuild derived lookups ───────────────────────────────────────────────────
 
-pcb_to_site = {
-    pcb_id: site
-    for site, months in grouped_shipments.items()
-    for shipments_list in months.values()
-    for shipment in shipments_list
-    for pcb_id in shipment['pcb_ids']
+# ── one row per PCB (pcb_parquet.pcb_frame) ─────────────────────────────────
+
+pcbs = pcb_frame(cache, sites)
+print(f"  {len(pcbs)} PCBs at {len(sites)} QC sites, {pcbs['assembled'].notna().sum()} assembled into modules")
+if '--pdb-cache' in sys.argv:
+    print("  (the PDB cache has no assembly dates, failed tests or final outcomes: older rules apply)")
+
+SELECTIONS = {   # label: (row mask, title text)
+    'all': (lambda d: d, 'OS + IS'), 'os': (lambda d: d[d['type'] == 'OS'], 'OS'),
+    'is': (lambda d: d[d['type'] == 'IS'], 'IS'),
 }
 
-# ── shared helpers ────────────────────────────────────────────────────────────
 
-def simplify_batch_name(batch_name):
-    if batch_name is None:
-        return 'UNKNOWN'
-    match = re.search(r'(?:^|[_\s])(GO\d+|N\d+)(?:[_\s]|$)', batch_name)
-    return match.group(1) if match else batch_name
+def per_month(periods, cumulative=False):
+    """Counts per month of MONTHS; for cumulative, everything before START counts in the first month."""
+    p = pd.Series(periods).dropna()
+    if cumulative:
+        p = p.where(p >= START, START)
+    c = p.value_counts().reindex(MONTHS, fill_value=0).to_numpy()
+    return np.cumsum(c) if cumulative else c
 
-sites = list(grouped_shipments.keys())
-start_month = dt(2025, 1, 1)
 
-all_months = sorted(set(
-    dt.strptime(m, '%m-%Y')
-    for groups in grouped_shipments.values()
-    for m in groups.keys()
-))
-active_months = [m for m in all_months if m >= start_month]
-month_labels  = [m.strftime('%m-%Y') for m in active_months]
+# ── drawing helpers ──────────────────────────────────────────────────────────
 
+def month_axis(ax):
+    x = np.arange(len(MONTHS))
+    step = 1 if len(MONTHS) <= 24 else 2
+    ax.set_xticks(x[::step])
+    ax.set_xticklabels([m.strftime("%b\n%Y") if (m.month == 1 or i == 0) else m.strftime("%b")
+                        for i, m in enumerate(MONTHS)][::step])
+    ax.set_xlim(-0.6, len(MONTHS) - 0.4)
+    ax.tick_params(axis='x', length=0)
 
-def plot_stacked_bar(ax, bar_sites, data, labels, title, ylabel="Number of PCBs received"):
-    x = np.arange(len(labels))
-    bottoms = np.zeros(len(labels))
-    for site in bar_sites:
-        counts = np.array(data[site])
-        ax.bar(x, counts, bottom=bottoms, label=site)
-        for i, (count, bottom) in enumerate(zip(counts, bottoms)):
-            if count > 0:
-                ax.text(x[i], bottom + count / 2, str(count),
-                        ha='center', va='center', fontsize=10, color='white', fontweight='bold')
-        bottoms += counts
-    totals = np.array([sum(data[s][i] for s in bar_sites) for i in range(len(labels))])
-    for i, total in enumerate(totals):
-        if total > 0:
-            ax.text(x[i], total + 0.5, str(total),
-                    ha='center', va='bottom', fontsize=11, fontweight='bold')
-    ax.set_xticks(x)
-    ax.set_xticklabels(labels, rotation=45, ha='right')
-    ax.set_xlabel("Month")
-    ax.set_ylabel(ylabel)
-    ax.set_title(title)
-    ax.text(0.02, 0.95, f"Data extracted on: {timestamp}",
-            transform=ax.transAxes, fontsize=9, verticalalignment='top',
-            bbox=dict(boxstyle='round', facecolor='white', alpha=0.5))
-    ax.legend()
 
+def stamp(fig):
+    fig.text(0.99, 0.005, f"Data: {timestamp}", ha='right', va='bottom', fontsize=9, color=INK2)
 
-def plot_cumulative_area(ax, area_sites, data, labels, title, ylabel="Cumulative PCBs received"):
-    x = np.arange(len(labels))
-    cumulative = {site: np.cumsum(data[site]) for site in area_sites}
-    bottoms = np.zeros(len(labels))
-    for site in area_sites:
-        values = cumulative[site]
-        tops = bottoms + values
-        ax.fill_between(x, bottoms, tops, alpha=0.7, label=site)
-        for i in range(len(labels)):
-            count = int(values[i])
-            if count > 0 and (tops[i] - bottoms[i]) > 2:
-                ax.text(x[i], bottoms[i] + 1, str(count),
-                        ha='center', va='bottom', fontsize=9, color='black')
-        bottoms = tops
-    totals = sum(cumulative[site] for site in area_sites)
-    for i, total in enumerate(totals):
-        if total > 0:
-            ax.text(x[i], total + 0.5, str(int(total)),
-                    ha='center', va='bottom', fontsize=10, fontweight='bold', color='black')
-    ax.set_xticks(x)
-    ax.set_xticklabels(labels, rotation=45, ha='right')
-    ax.set_xlabel("Month")
-    ax.set_ylabel(ylabel)
-    ax.set_title(title)
-    ax.text(0.02, 0.95, f"Data extracted on: {timestamp}",
-            transform=ax.transAxes, fontsize=9, verticalalignment='top',
-            bbox=dict(boxstyle='round', facecolor='white', alpha=0.5))
-    ax.legend()
 
-# ── 01 delivery plots (cell 11) ───────────────────────────────────────────────
-
-def build_delivery_counts(pcb_type_filter=None):
-    result = {}
-    for site in sites:
-        monthly = []
-        for m in active_months:
-            shipments = grouped_shipments[site].get(m.strftime('%m-%Y'), [])
-            if pcb_type_filter is None:
-                count = sum(s['pcb_count'] for s in shipments)
-            else:
-                count = sum(
-                    sum(1 for pid in s['pcb_ids']
-                        if pcb_ready_info.get(site, {}).get(pid, {}).get('pcb_type') == pcb_type_filter)
-                    for s in shipments
-                )
-            monthly.append(count)
-        result[site] = monthly
-    return result
-
-def build_multindex_delivery(data_os, data_is):
-    df = pd.DataFrame(index=month_labels)
-    df.index.name = "Month"
-    for site in sites:
-        df[(site, "OS")]    = data_os[site]
-        df[(site, "IS")]    = data_is[site]
-        df[(site, "Total")] = [data_os[site][i] + data_is[site][i] for i in range(len(active_months))]
-    total_os = [sum(data_os[s][i] for s in sites) for i in range(len(active_months))]
-    total_is = [sum(data_is[s][i] for s in sites) for i in range(len(active_months))]
-    df[("Total", "OS")]    = total_os
-    df[("Total", "IS")]    = total_is
-    df[("Total", "Total")] = [total_os[i] + total_is[i] for i in range(len(active_months))]
-    df.columns = pd.MultiIndex.from_tuples(df.columns)
-    df.loc["Total"] = df.sum()
-    return df
-
-def build_simple_delivery(data_single):
-    df = pd.DataFrame(index=month_labels)
-    df.index.name = "Month"
-    for site in sites:
-        df[(site, "")] = data_single[site]
-    df[("Total", "")] = [sum(data_single[s][i] for s in sites) for i in range(len(active_months))]
-    df.columns = pd.MultiIndex.from_tuples(df.columns)
-    df.loc["Total"] = df.sum()
-    return df
-
-print("Generating delivery plots...")
-data    = build_delivery_counts()
-data_os = build_delivery_counts('OS')
-data_is = build_delivery_counts('IS')
-
-fig, ax = plt.subplots(figsize=(10, 6))
-plot_stacked_bar(ax, sites, data, month_labels,
-                 "Production PCBs delivered to flex QC sites (OS+IS)",
-                 ylabel="PCBs/month")
-fig.tight_layout()
-fig.savefig(out('01_delivery_os_plus_is_bar.png'), dpi=150, bbox_inches='tight')
-plt.close(fig)
-
-fig, ax = plt.subplots(figsize=(10, 6))
-plot_cumulative_area(ax, sites, data, month_labels,
-                     "Cumulative PCBs delivered to flex QC sites (OS+IS)",
-                     ylabel="PCBs")
-fig.tight_layout()
-fig.savefig(out('01_delivery_os_plus_is_cumul.png'), dpi=150, bbox_inches='tight')
-plt.close(fig)
-build_multindex_delivery(data_os, data_is).to_csv(out('01_delivery_table_combined.csv'))
-
-fig, ax = plt.subplots(figsize=(10, 6))
-plot_stacked_bar(ax, sites, data_os, month_labels,
-                 "Production OS PCBs delivered to flex QC sites",
-                 ylabel="PCBs/month")
-fig.tight_layout()
-fig.savefig(out('01_delivery_os_only_bar.png'), dpi=150, bbox_inches='tight')
-plt.close(fig)
-
-fig, ax = plt.subplots(figsize=(10, 6))
-plot_cumulative_area(ax, sites, data_os, month_labels,
-                     "Cumulative OS PCBs delivered to flex QC sites",
-                     ylabel="PCBs")
-fig.tight_layout()
-fig.savefig(out('01_delivery_os_only_cumul.png'), dpi=150, bbox_inches='tight')
-plt.close(fig)
-build_simple_delivery(data_os).to_csv(out('01_delivery_table_os.csv'))
-
-fig, ax = plt.subplots(figsize=(10, 6))
-plot_stacked_bar(ax, sites, data_is, month_labels,
-                 "Production IS PCBs delivered to flex QC sites",
-                 ylabel="PCBs/month")
-fig.tight_layout()
-fig.savefig(out('01_delivery_is_only_bar.png'), dpi=150, bbox_inches='tight')
-plt.close(fig)
-
-fig, ax = plt.subplots(figsize=(10, 6))
-plot_cumulative_area(ax, sites, data_is, month_labels,
-                     "Cumulative IS PCBs delivered to flex QC sites",
-                     ylabel="PCBs")
-fig.tight_layout()
-fig.savefig(out('01_delivery_is_only_cumul.png'), dpi=150, bbox_inches='tight')
-plt.close(fig)
-build_simple_delivery(data_is).to_csv(out('01_delivery_table_is.csv'))
-print("  saved 01_delivery_*.png + 01_delivery_table_*.csv")
-
-# ── 02 QC ready plots + batch tables (cell 12) ───────────────────────────────
-
-def build_ready_counts(pcb_type_filter=None):
-    result = {}
-    for flex_qc_site, info in pcb_ready_info.items():
-        counts = defaultdict(int)
-        for v in info.values():
-            if pcb_type_filter and v['pcb_type'] != pcb_type_filter:
-                continue
-            if v['qc_done'] and v['qc_month']:
-                counts[v['qc_month']] += 1
-        result[flex_qc_site] = dict(counts)
-    return result
-
-qc_counts    = build_ready_counts()
-qc_counts_os = build_ready_counts('OS')
-qc_counts_is = build_ready_counts('IS')
-
-all_qc_months   = sorted(set(m for c in qc_counts.values() for m in c.keys()),
-                          key=lambda m: dt.strptime(m, '%m-%Y'))
-active_qc_months = [m for m in all_qc_months if dt.strptime(m, '%m-%Y') >= dt(2025, 1, 1)]
-qc_month_labels  = active_qc_months
-qc_sites         = list(qc_counts.keys())
-
-def build_qc_data(counts_dict):
-    return {site: [counts_dict[site].get(m, 0) for m in active_qc_months] for site in qc_sites}
-
-qc_data    = build_qc_data(qc_counts)
-qc_data_os = build_qc_data(qc_counts_os)
-qc_data_is = build_qc_data(qc_counts_is)
-
-def build_multindex_qc(d_os, d_is):
-    df = pd.DataFrame(index=qc_month_labels)
-    df.index.name = "Month"
-    for site in qc_sites:
-        df[(site, "OS")]    = d_os[site]
-        df[(site, "IS")]    = d_is[site]
-        df[(site, "Total")] = [d_os[site][i] + d_is[site][i] for i in range(len(active_qc_months))]
-    total_os = [sum(d_os[s][i] for s in qc_sites) for i in range(len(active_qc_months))]
-    total_is = [sum(d_is[s][i] for s in qc_sites) for i in range(len(active_qc_months))]
-    df[("Total", "OS")]    = total_os
-    df[("Total", "IS")]    = total_is
-    df[("Total", "Total")] = [total_os[i] + total_is[i] for i in range(len(active_qc_months))]
-    df.columns = pd.MultiIndex.from_tuples(df.columns)
-    df.loc["Total"] = df.sum()
-    return df
-
-def build_simple_qc(d_single):
-    df = pd.DataFrame(index=qc_month_labels)
-    df.index.name = "Month"
-    for site in qc_sites:
-        df[(site, "")] = d_single[site]
-    df[("Total", "")] = [sum(d_single[s][i] for s in qc_sites) for i in range(len(active_qc_months))]
-    df.columns = pd.MultiIndex.from_tuples(df.columns)
-    df.loc["Total"] = df.sum()
-    return df
-
-def build_batch_table(pcb_type_filter=None):
-    batch_summary = defaultdict(lambda: defaultdict(lambda: {
-        'total': 0, 'total_os': 0, 'total_is': 0,
-        'ready': 0, 'ready_os': 0, 'ready_is': 0,
-        'not_ready_unhappy': 0, 'not_ready_graveyard': 0, 'not_ready_yet': 0,
-    }))
-    for flex_qc_site, info in pcb_ready_info.items():
-        for pcb_id, v in info.items():
-            if pcb_type_filter and v['pcb_type'] != pcb_type_filter:
-                continue
-            batch = simplify_batch_name(v['populated_batch'])
-            s = batch_summary[batch][flex_qc_site]
-            s['total'] += 1
-            s[f"total_{v['pcb_type'].lower()}"] += 1
-            if v['qc_done']:
-                s['ready'] += 1
-                s[f"ready_{v['pcb_type'].lower()}"] += 1
-            elif v['unhappy_done']:
-                s['not_ready_unhappy'] += 1
-            elif v['graveyard_done']:
-                s['not_ready_graveyard'] += 1
-            else:
-                s['not_ready_yet'] += 1
-
-    rows = []
-    for batch, batch_sites in sorted(batch_summary.items()):
-        bt = {k: 0 for k in ('total', 'total_os', 'total_is',
-                              'ready', 'ready_os', 'ready_is',
-                              'not_ready_unhappy', 'not_ready_graveyard', 'not_ready_yet')}
-        for site, s in sorted(batch_sites.items()):
-            total = s['total']
-            row = {
-                'Batch': batch, 'Site': site, 'Total': total,
-                'Ready':                 s['ready'],
-                'Not ready (unhappy)':   s['not_ready_unhappy'],
-                'Not ready (graveyard)': s['not_ready_graveyard'],
-                'Not ready (yet)':       s['not_ready_yet'],
-                '% ready':                f"{100 * s['ready'] / total:.0f}%" if total > 0 else "N/A",
-                '% not ready (unhappy)':  f"{100 * s['not_ready_unhappy'] / total:.0f}%" if total > 0 else "N/A",
-                '% not ready (graveyard)':f"{100 * s['not_ready_graveyard'] / total:.0f}%" if total > 0 else "N/A",
-                '% not ready (yet)':      f"{100 * s['not_ready_yet'] / total:.0f}%" if total > 0 else "N/A",
-            }
-            if pcb_type_filter is None:
-                row['OS'] = s['total_os'];  row['IS'] = s['total_is']
-                row['Ready OS'] = s['ready_os']; row['Ready IS'] = s['ready_is']
-            rows.append(row)
-            for k in bt:
-                bt[k] += s[k]
-
-        total = bt['total']
-        total_row = {
-            'Batch': batch, 'Site': 'Total', 'Total': total,
-            'Ready':                 bt['ready'],
-            'Not ready (unhappy)':   bt['not_ready_unhappy'],
-            'Not ready (graveyard)': bt['not_ready_graveyard'],
-            'Not ready (yet)':       bt['not_ready_yet'],
-            '% ready':                f"{100 * bt['ready'] / total:.0f}%" if total > 0 else "N/A",
-            '% not ready (unhappy)':  f"{100 * bt['not_ready_unhappy'] / total:.0f}%" if total > 0 else "N/A",
-            '% not ready (graveyard)':f"{100 * bt['not_ready_graveyard'] / total:.0f}%" if total > 0 else "N/A",
-            '% not ready (yet)':      f"{100 * bt['not_ready_yet'] / total:.0f}%" if total > 0 else "N/A",
-        }
-        if pcb_type_filter is None:
-            total_row['OS'] = bt['total_os']; total_row['IS'] = bt['total_is']
-            total_row['Ready OS'] = bt['ready_os']; total_row['Ready IS'] = bt['ready_is']
-        rows.append(total_row)
-
-    cols = ['Batch', 'Site', 'Total']
-    if pcb_type_filter is None:
-        cols += ['OS', 'IS']
-    cols += ['Ready']
-    if pcb_type_filter is None:
-        cols += ['Ready OS', 'Ready IS']
-    cols += ['Not ready (unhappy)', 'Not ready (graveyard)', 'Not ready (yet)',
-             '% ready', '% not ready (unhappy)', '% not ready (graveyard)', '% not ready (yet)']
-    return pd.DataFrame(rows, columns=cols).set_index(['Batch', 'Site'])
-
-print("Generating QC ready plots...")
-fig, ax = plt.subplots(figsize=(10, 6))
-plot_stacked_bar(ax, sites, qc_data, qc_month_labels,
-                 "PCBs reaching 'ready for module' per month per site (OS+IS)",
-                 ylabel="Number of PCBs")
-fig.tight_layout()
-fig.savefig(out('02_qc_ready_os_plus_is_bar.png'), dpi=150, bbox_inches='tight')
-plt.close(fig)
-
-fig, ax = plt.subplots(figsize=(10, 6))
-plot_cumulative_area(ax, sites, qc_data, qc_month_labels,
-                     "Cumulative PCBs ready for module per site (OS+IS)",
-                     ylabel="Cumulative PCBs ready for module")
-fig.tight_layout()
-fig.savefig(out('02_qc_ready_os_plus_is_cumul.png'), dpi=150, bbox_inches='tight')
-plt.close(fig)
-build_multindex_qc(qc_data_os, qc_data_is).to_csv(out('02_qc_table_combined.csv'))
-
-fig, ax = plt.subplots(figsize=(10, 6))
-plot_stacked_bar(ax, sites, qc_data_os, qc_month_labels,
-                 "OS PCBs reaching 'ready for module' per month per site",
-                 ylabel="Number of PCBs")
-fig.tight_layout()
-fig.savefig(out('02_qc_ready_os_only_bar.png'), dpi=150, bbox_inches='tight')
-plt.close(fig)
-
-fig, ax = plt.subplots(figsize=(10, 6))
-plot_cumulative_area(ax, sites, qc_data_os, qc_month_labels,
-                     "Cumulative OS PCBs ready for module per site",
-                     ylabel="Cumulative PCBs ready for module")
-fig.tight_layout()
-fig.savefig(out('02_qc_ready_os_only_cumul.png'), dpi=150, bbox_inches='tight')
-plt.close(fig)
-build_simple_qc(qc_data_os).to_csv(out('02_qc_table_os.csv'))
-
-fig, ax = plt.subplots(figsize=(10, 6))
-plot_stacked_bar(ax, sites, qc_data_is, qc_month_labels,
-                 "IS PCBs reaching 'ready for module' per month per site",
-                 ylabel="Number of PCBs")
-fig.tight_layout()
-fig.savefig(out('02_qc_ready_is_only_bar.png'), dpi=150, bbox_inches='tight')
-plt.close(fig)
-
-fig, ax = plt.subplots(figsize=(10, 6))
-plot_cumulative_area(ax, sites, qc_data_is, qc_month_labels,
-                     "Cumulative IS PCBs ready for module per site",
-                     ylabel="Cumulative PCBs ready for module")
-fig.tight_layout()
-fig.savefig(out('02_qc_ready_is_only_cumul.png'), dpi=150, bbox_inches='tight')
-plt.close(fig)
-build_simple_qc(qc_data_is).to_csv(out('02_qc_table_is.csv'))
-
-print("Generating batch summary tables...")
-build_batch_table().to_csv(out('02_batch_summary_all.csv'))
-build_batch_table('OS').to_csv(out('02_batch_summary_os.csv'))
-build_batch_table('IS').to_csv(out('02_batch_summary_is.csv'))
-print("  saved 02_qc_ready_*.png, 02_qc_table_*.csv, 02_batch_summary_*.csv")
-
-# ── 03 monthly + cumulative QC outcome per site ───────────────────────────────
-
-def make_monthly_qc_plot(title_suffix="", pcb_type_filter=None, batch_filter=None):
-    all_months_set = set()
-    for site_info in pcb_ready_info.values():
-        for info in site_info.values():
-            if pcb_type_filter and info['pcb_type'] != pcb_type_filter:
-                continue
-            if batch_filter and not simplify_batch_name(info['populated_batch']).startswith(batch_filter):
-                continue
-            for key in ('qc_month', 'unhappy_month', 'graveyard_month'):
-                if info.get(key):
-                    all_months_set.add(info[key])
-    all_months_sorted = [m for m in sorted(all_months_set, key=lambda m: dt.strptime(m, '%m-%Y'))
-                         if dt.strptime(m, '%m-%Y') >= dt(2025, 1, 1)]
-
-    figures = {}
-    for site in sites:
-        ready     = defaultdict(int)
-        unhappy   = defaultdict(int)
-        graveyard = defaultdict(int)
-        for pid, info in pcb_ready_info.get(site, {}).items():
-            if pcb_type_filter and info['pcb_type'] != pcb_type_filter:
-                continue
-            if batch_filter and not simplify_batch_name(info['populated_batch']).startswith(batch_filter):
-                continue
-            if info['graveyard_done'] and info['graveyard_month']:
-                graveyard[info['graveyard_month']] += 1
-            elif info['unhappy_done'] and info['unhappy_month']:
-                unhappy[info['unhappy_month']] += 1
-            elif info['qc_done'] and info['qc_month']:
-                ready[info['qc_month']] += 1
-
-        x              = np.arange(len(all_months_sorted))
-        ready_vals     = np.array([ready.get(m, 0)     for m in all_months_sorted])
-        unhappy_vals   = np.array([unhappy.get(m, 0)   for m in all_months_sorted])
-        graveyard_vals = np.array([graveyard.get(m, 0) for m in all_months_sorted])
-
-        fig, ax = plt.subplots(figsize=(10, 5))
-        ax.bar(x, ready_vals,     label='Ready',    color='green',  alpha=0.8)
-        ax.bar(x, unhappy_vals,   label='Unhappy',  color='orange', alpha=0.8, bottom=ready_vals)
-        ax.bar(x, graveyard_vals, label='Graveyard',color='red',    alpha=0.8, bottom=ready_vals + unhappy_vals)
-        ax.set_xticks(x)
-        ax.set_xticklabels(all_months_sorted, rotation=45, ha='right')
-        ax.set_xlabel("Month")
-        ax.set_ylabel("PCBs/month")
-        ax.set_title(f"{site} — QC outcomes per month {title_suffix}")
-        ax.text(0.02, 0.97, f"Data extracted on: {timestamp}",
-                transform=ax.transAxes, fontsize=9, verticalalignment='top',
-                bbox=dict(boxstyle='round', facecolor='white', alpha=0.6))
-        ax.legend()
-        fig.tight_layout()
-        figures[site] = fig
-    return figures
-
-
-def make_cumulative_qc_plot(title_suffix="", pcb_type_filter=None, batch_filter=None):
-    all_months_set = set()
-    for groups in grouped_shipments.values():
-        all_months_set.update(groups.keys())
-    for site_info in pcb_ready_info.values():
-        for info in site_info.values():
-            if pcb_type_filter and info['pcb_type'] != pcb_type_filter:
-                continue
-            if batch_filter and not simplify_batch_name(info['populated_batch']).startswith(batch_filter):
-                continue
-            for key in ('qc_month', 'unhappy_month', 'graveyard_month'):
-                if info.get(key):
-                    all_months_set.add(info[key])
-    all_months_sorted = sorted(all_months_set, key=lambda m: dt.strptime(m, '%m-%Y'))
-
-    delivered_counts = {}
-    decision_counts  = {}
-    for site in sites:
-        delivered = defaultdict(int)
-        ready     = defaultdict(int)
-        unhappy   = defaultdict(int)
-        graveyard = defaultdict(int)
-
-        for month, shipments in grouped_shipments.get(site, {}).items():
-            for shipment in shipments:
-                for pid in shipment['pcb_ids']:
-                    info = pcb_ready_info.get(site, {}).get(pid)
-                    if info is None:
-                        continue
-                    if pcb_type_filter and info['pcb_type'] != pcb_type_filter:
-                        continue
-                    if batch_filter and not simplify_batch_name(info['populated_batch']).startswith(batch_filter):
-                        continue
-                    delivered[month] += 1
-
-        for pid, info in pcb_ready_info.get(site, {}).items():
-            if pcb_type_filter and info['pcb_type'] != pcb_type_filter:
-                continue
-            if batch_filter and not simplify_batch_name(info['populated_batch']).startswith(batch_filter):
-                continue
-            if info['graveyard_done'] and info['graveyard_month']:
-                graveyard[info['graveyard_month']] += 1
-            elif info['unhappy_done'] and info['unhappy_month']:
-                unhappy[info['unhappy_month']] += 1
-            elif info['qc_done'] and info['qc_month']:
-                ready[info['qc_month']] += 1
-
-        delivered_counts[site] = delivered
-        decision_counts[site]  = {'ready': ready, 'unhappy': unhappy, 'graveyard': graveyard}
-
-    x = np.arange(len(all_months_sorted))
-    figures = {}
-    for site in sites:
-        fig, ax = plt.subplots(figsize=(10, 5))
-
-        delivered_monthly = [delivered_counts[site].get(m, 0) for m in all_months_sorted]
-        ready_monthly     = [decision_counts[site]['ready'].get(m, 0) for m in all_months_sorted]
-        unhappy_monthly   = [decision_counts[site]['unhappy'].get(m, 0) for m in all_months_sorted]
-        graveyard_monthly = [decision_counts[site]['graveyard'].get(m, 0) for m in all_months_sorted]
-
-        delivered_cum = np.cumsum(delivered_monthly)
-        ready_cum     = np.cumsum(ready_monthly)
-        unhappy_cum   = np.cumsum(unhappy_monthly)
-        graveyard_cum = np.cumsum(graveyard_monthly)
-        decided_total = ready_cum + unhappy_cum + graveyard_cum
-
-        ax.fill_between(x, 0, ready_cum, color='green', alpha=0.7, label='Ready')
-        ax.fill_between(x, ready_cum, ready_cum + unhappy_cum, color='orange', alpha=0.7, label='Unhappy')
-        ax.fill_between(x, ready_cum + unhappy_cum, decided_total, color='red', alpha=0.7, label='Graveyard')
-        ax.plot(x, delivered_cum, color='black', marker='o', linewidth=2.5, label='Delivered')
-        ax.fill_between(x, decided_total, delivered_cum, color='gray', alpha=0.25, label='Backlog')
-        ax.set_title(f"{site} — Cumulative QC outcomes {title_suffix}")
-        ax.grid(alpha=0.3)
-        ax.text(0.02, 0.97, f"Data extracted on: {timestamp}",
-                transform=ax.transAxes, fontsize=9, verticalalignment='top',
-                bbox=dict(boxstyle='round', facecolor='white', alpha=0.6))
-        ax.legend()
-        ax.set_xticks(x)
-        ax.set_xticklabels(all_months_sorted, rotation=45, ha='right')
-        ax.set_xlabel("Month")
-        ax.set_ylabel("Cumulative PCBs")
-        fig.tight_layout()
-        figures[site] = fig
-    return figures
-
-print("Generating cumulative QC plots per site...")
-for label, kwargs, suffix in [
-    ('all',    {},                         '(OS + IS)'),
-    ('os',     {'pcb_type_filter': 'OS'}, '(OS only)'),
-    ('is',     {'pcb_type_filter': 'IS'}, '(IS only)'),
-    ('norbit', {'batch_filter': 'N'},     '(Norbit batches)'),
-    ('go',     {'batch_filter': 'GO'},    '(GO batches)'),
-]:
-    monthly_figs = make_monthly_qc_plot(title_suffix=suffix, **kwargs)
-    for site, fig in monthly_figs.items():
-        safe_site = re.sub(r'[^A-Za-z0-9_-]', '_', site)
-        fig.savefig(out(f'03_monthly_qc_{label}_{safe_site}.png'), dpi=150, bbox_inches='tight')
-        plt.close(fig)
-    cumul_figs = make_cumulative_qc_plot(title_suffix=suffix, **kwargs)
-    for site, fig in cumul_figs.items():
-        safe_site = re.sub(r'[^A-Za-z0-9_-]', '_', site)
-        fig.savefig(out(f'03_cumulative_qc_{label}_{safe_site}.png'), dpi=150, bbox_inches='tight')
-        plt.close(fig)
-print("  saved 03_monthly_qc_*_<site>.png + 03_cumulative_qc_*_<site>.png")
-
-# ── 04 backlog plots (cell 14) ────────────────────────────────────────────────
-
-all_months_set_bl = (
-    set(m for groups in grouped_shipments.values() for m in groups.keys())
-    | set(v['qc_month']       for info in pcb_ready_info.values()
-          for v in info.values() if v['qc_done']       and v['qc_month'])
-    | set(v['unhappy_month']  for info in pcb_ready_info.values()
-          for v in info.values() if v['unhappy_done']  and v['unhappy_month'])
-    | set(v['graveyard_month']for info in pcb_ready_info.values()
-          for v in info.values() if v['graveyard_done'] and v['graveyard_month'])
-)
-active_months_bl = [m for m in sorted(all_months_set_bl, key=lambda m: dt.strptime(m, '%m-%Y'))
-                    if dt.strptime(m, '%m-%Y') >= dt(2025, 1, 1)]
-
-def compute_backlog(pcb_type_filter=None, batch_filter=None):
-    backlog = {}
-    for site in sites:
-        received_by_month = defaultdict(int)
-        decided_by_month  = defaultdict(int)
-        for month, shipments in grouped_shipments.get(site, {}).items():
-            for s in shipments:
-                for pid in s['pcb_ids']:
-                    pcb_info = pcb_ready_info.get(site, {}).get(pid, {})
-                    if batch_filter and not simplify_batch_name(pcb_info.get('populated_batch')).startswith(batch_filter):
-                        continue
-                    if pcb_type_filter and pcb_info.get('pcb_type') != pcb_type_filter:
-                        continue
-                    received_by_month[month] += 1
-        for v in pcb_ready_info.get(site, {}).values():
-            if batch_filter and not simplify_batch_name(v.get('populated_batch')).startswith(batch_filter):
-                continue
-            if pcb_type_filter and v['pcb_type'] != pcb_type_filter:
-                continue
-            if v['graveyard_done'] and v['graveyard_month']:
-                decided_by_month[v['graveyard_month']] += 1
-            elif v['unhappy_done'] and v['unhappy_month']:
-                decided_by_month[v['unhappy_month']] += 1
-            elif v['qc_done'] and v['qc_month']:
-                decided_by_month[v['qc_month']] += 1
-        cum_recv = 0
-        cum_dec  = 0
-        monthly_backlog = []
-        for month in active_months_bl:
-            cum_recv += received_by_month.get(month, 0)
-            cum_dec  += decided_by_month.get(month, 0)
-            monthly_backlog.append(max(0, cum_recv - cum_dec))
-        backlog[site] = monthly_backlog
-    return backlog
-
-def plot_backlog(ax, sites_plot, data, labels, title):
-    x = np.arange(len(labels))
-    for site in sites_plot:
-        ax.plot(x, data[site], marker='o', label=site)
-    ax.set_xticks(x)
-    ax.set_xticklabels(labels, rotation=45, ha='right')
-    ax.set_xlabel("Month")
-    ax.set_ylabel("PCBs awaiting QC decision")
-    ax.set_title(title)
-    ax.text(0.02, 0.95, f"Data extracted on: {timestamp}",
-            transform=ax.transAxes, fontsize=9, verticalalignment='top',
-            bbox=dict(boxstyle='round', facecolor='white', alpha=0.5))
-    ax.legend()
-    ax.grid(axis='y', linestyle='--', alpha=0.5)
-    for site in sites_plot:
-        for i, val in enumerate(data[site]):
-            if val > 0:
-                ax.text(x[i], data[site][i] + 0.3, str(val),
-                        ha='center', va='bottom', fontsize=9)
-
-print("Generating backlog plots...")
-backlog_variants = [
-    ('os_plus_is', compute_backlog(),                     '{site} PCBs awaiting QC decision (OS+IS)'),
-    ('os_only',    compute_backlog(pcb_type_filter='OS'), '{site} OS PCBs awaiting QC decision'),
-    ('is_only',    compute_backlog(pcb_type_filter='IS'), '{site} IS PCBs awaiting QC decision'),
-    ('norbit',     compute_backlog(batch_filter='N'),     '{site} Norbit (N*) PCBs awaiting QC decision'),
-    ('go',         compute_backlog(batch_filter='GO'),    '{site} GO (GO*) PCBs awaiting QC decision'),
-]
-for label, bl_data, title_tpl in backlog_variants:
-    for site in sites:
-        safe_site = re.sub(r'[^A-Za-z0-9_-]', '_', site)
-        fig, ax = plt.subplots(figsize=(10, 4))
-        plot_backlog(ax, [site], bl_data, active_months_bl, title_tpl.format(site=site))
-        fig.tight_layout()
-        fig.savefig(out(f'04_backlog_{label}_{safe_site}.png'), dpi=150, bbox_inches='tight')
-        plt.close(fig)
-print("  saved 04_backlog_*_<site>.png")
-
-# ── 05 batch status plots + tables (cell 15) ─────────────────────────────────
-
-def plot_batch_status(df_batch, batch, filepath):
-    df_plot = df_batch[df_batch.index != 'Total'].copy()
-    sites_plot = list(df_plot.index)
-    ready     = df_plot['Ready'].values     if 'Ready'     in df_plot.columns else df_plot['Ready OS'].values
-    not_yet   = df_plot['Not ready (yet)'].values
-    unhappy   = df_plot['Not ready (unhappy)'].values
-    graveyard = df_plot['Not ready (graveyard)'].values
-    totals    = df_plot['Total'].values     if 'Total'     in df_plot.columns else df_plot['Total (OS)'].values
-
-    fig, ax = plt.subplots(figsize=(10, max(2, len(sites_plot) * 0.8)))
-    y = np.arange(len(sites_plot))
-    height    = 0.5
-    total_max = max(totals) if len(totals) > 0 and max(totals) > 0 else 1
-
-    ax.barh(y, ready,     height=height, color='green',   label='Ready')
-    ax.barh(y, not_yet,   height=height, color='orange',  label='Not ready (yet)',       left=ready)
-    ax.barh(y, unhappy,   height=height, color='red',     label='Not ready (unhappy)',   left=ready + not_yet)
-    ax.barh(y, graveyard, height=height, color='darkred', label='Not ready (graveyard)', left=ready + not_yet + unhappy)
-
-    for i, (r, ny, u, g, t) in enumerate(zip(ready, not_yet, unhappy, graveyard, totals)):
-        if r  > 0: ax.text(r / 2,              i, str(int(r)),  ha='center', va='center', fontsize=8, color='white', fontweight='bold')
-        if ny > 0: ax.text(r + ny / 2,         i, str(int(ny)), ha='center', va='center', fontsize=8, color='white', fontweight='bold')
-        if u  > 0: ax.text(r + ny + u / 2,     i, str(int(u)),  ha='center', va='center', fontsize=8, color='white', fontweight='bold')
-        if g  > 0: ax.text(r + ny + u + g / 2, i, str(int(g)),  ha='center', va='center', fontsize=8, color='white', fontweight='bold')
-        ax.text(t + total_max * 0.01, i, str(int(t)), ha='left', va='center', fontsize=8, color='black', fontweight='bold')
-        pct = 100 * (t - ny) / t if t > 0 else 0
-        yld = 100 * r / (t - ny) if (t - ny) > 0 else 0
-        ax.text(total_max * 1.08, i, f"{pct:.0f}% ready (yield: {yld:.0f}%)",
-                ha='left', va='center', fontsize=9, color='gray', fontweight='bold')
-
-    ax.set_yticks(y)
-    ax.set_yticklabels(sites_plot)
-    ax.set_xlabel("Number of PCBs")
-    ax.set_title(f"Batch {batch} — PCB status per site")
-    ax.text(0.02, 0.99, f"Data extracted on: {timestamp}",
-            transform=ax.transAxes, fontsize=9, verticalalignment='top',
-            bbox=dict(boxstyle='round', facecolor='white', alpha=0.5))
-    ax.set_xlim(0, total_max * 1.5)
-    ax.legend(loc='upper left', bbox_to_anchor=(1.01, 1), borderaxespad=0)
-    fig.tight_layout()
-    fig.savefig(filepath, dpi=150, bbox_inches='tight')
+def finish(fig, path):
+    stamp(fig)
+    fig.savefig(path)
     plt.close(fig)
 
+
+def stacked_bar(ax, series, colors, labels=None, lines=()):
+    """series: {name: monthly counts}. Segment values only where the segment is tall enough; totals on top.
+    lines: (name, monthly counts) pairs drawn as lines with markers on the same axis (LINE_STYLE)."""
+    x = np.arange(len(MONTHS))
+    bottom = np.zeros(len(MONTHS))
+    total = sum(series.values()) if series else bottom
+    ymax = max([total.max(), 1] + [v.max() for _, v in lines])
+    for name, vals in series.items():
+        ax.bar(x, vals, 0.75, bottom=bottom, color=colors[name], edgecolor='white', linewidth=1,
+               label=(labels or {}).get(name, name))
+        for i, (v, b) in enumerate(zip(vals, bottom)):
+            if v >= 0.07 * ymax:
+                ax.text(x[i], b + v / 2, f'{int(v)}', ha='center', va='center', fontsize=8, color='white')
+        bottom = bottom + vals
+    for i, t in enumerate(total):
+        if t > 0:
+            ax.text(x[i], t + 0.01 * ymax, f'{int(t)}', ha='center', va='bottom', fontsize=8.5, color=INK)
+    for name, vals in lines:
+        ax.plot(x, vals, label=name, **LINE_STYLE[name])
+    ax.set_ylim(0, ymax * 1.12)
+    month_axis(ax)
+    handles, labs = ax.get_legend_handles_labels()
+    ax.legend(handles[::-1], labs[::-1], loc='upper left')
+
+
+def cumulative_stack(ax, series, colors, labels=None, lines=()):
+    """Stacked areas of cumulative counts; the final value of each layer labelled at the right edge.
+    lines: (name, cumulative counts) pairs drawn on top, final value labelled at the line's end."""
+    x = np.arange(len(MONTHS))
+    names = list(series)
+    vals = [series[n] for n in names]
+    ax.stackplot(x, vals, colors=[colors[n] for n in names], edgecolor='white', linewidth=1,
+                 labels=[(labels or {}).get(n, n) for n in names])
+    tops = np.cumsum([v[-1] for v in vals])
+    total = tops[-1] if len(tops) else 0
+    prev = 0
+    for n, v, t in zip(names, vals, tops):
+        if v[-1] >= 0.04 * max(total, 1):
+            ax.text(x[-1] + 0.5, (prev + t) / 2, f'{(labels or {}).get(n, n)} {int(v[-1])}', ha='left',
+                    va='center', fontsize=9, color=INK)
+        prev = t
+    if total:
+        ax.text(x[-1], total * 1.015, f'Total {int(total)}', ha='right', va='bottom', fontsize=10,
+                color=INK, fontweight='bold')
+    for name, vals in lines:
+        ax.plot(x, vals, label=name, **LINE_STYLE[name])
+        ax.annotate(f'{name.split(" into")[0]} {int(vals[-1])}', (x[-1], vals[-1]), xytext=(-6, 6),
+                    textcoords='offset points', ha='right', va='bottom', fontsize=9.5,
+                    color=LINE_STYLE[name]['color'], fontweight='bold', path_effects=HALO)
+    ax.set_ylim(0, max([total, 1] + [v.max() for _, v in lines]) * 1.1)
+    month_axis(ax)
+    handles, labs = ax.get_legend_handles_labels()
+    ax.legend(handles[::-1], labs[::-1], loc='upper left')
+
+
+def site_plots(d, when, title, cum_title, ylabel, stem, cum_ylabel):
+    """Monthly stacked bars + cumulative stack by site for the dated column `when`."""
+    monthly = {s: per_month(d.loc[d['site'] == s, when]) for s in sites}
+    fig, ax = plt.subplots(figsize=(11, 5.5))
+    stacked_bar(ax, monthly, SITE_COLOR, SITE_LABEL)
+    ax.set_title(title)
+    ax.set_ylabel(ylabel)
+    finish(fig, out(f'{stem}_bar.png'))
+    cum = {s: per_month(d.loc[d['site'] == s, when], cumulative=True) for s in sites}
+    fig, ax = plt.subplots(figsize=(11, 5.5))
+    cumulative_stack(ax, cum, SITE_COLOR, SITE_LABEL)
+    ax.set_title(cum_title)
+    ax.set_ylabel(cum_ylabel)
+    finish(fig, out(f'{stem}_cumul.png'))
+
+
+def month_table(d, when, by_type):
+    """Month x (site, type) table of counts, plus a Total row, as the old CSVs."""
+    idx = [m.strftime('%m-%Y') for m in MONTHS]
+    cols = {}
+    types = ['OS', 'IS'] if by_type else [None]
+    for site in sites + ['Total']:
+        ds = d if site == 'Total' else d[d['site'] == site]
+        for t in types:
+            cols[(site, t or '')] = per_month(ds.loc[ds['type'] == t, when] if t else ds[when])
+        if by_type:
+            cols[(site, 'Total')] = cols[(site, 'OS')] + cols[(site, 'IS')]
+    df = pd.DataFrame(cols, index=pd.Index(idx, name='Month'))
+    df.loc['Total'] = df.sum()
+    return df
+
+
+# ── 01 deliveries, 02 ready for module ───────────────────────────────────────
+
+print("Generating delivery and QC-ready plots...")
+for stem_type, d, what in [('os_plus_is', pcbs, 'OS + IS'), ('os_only', pcbs[pcbs['type'] == 'OS'], 'OS'),
+                           ('is_only', pcbs[pcbs['type'] == 'IS'], 'IS')]:
+    site_plots(d, 'delivered', f'Production {what} PCBs delivered to the flex QC sites',
+               f'Cumulative production {what} PCBs delivered to the flex QC sites', 'PCBs / month',
+               f'01_delivery_{stem_type}', 'PCBs delivered')
+    site_plots(d, 'ready', f'{what} PCBs signed off ready for module',
+               f'Cumulative {what} PCBs signed off ready for module', 'PCBs / month',
+               f'02_qc_ready_{stem_type}', 'PCBs ready for module')
+month_table(pcbs, 'delivered', True).to_csv(out('01_delivery_table_combined.csv'))
+month_table(pcbs[pcbs['type'] == 'OS'], 'delivered', False).to_csv(out('01_delivery_table_os.csv'))
+month_table(pcbs[pcbs['type'] == 'IS'], 'delivered', False).to_csv(out('01_delivery_table_is.csv'))
+month_table(pcbs, 'ready', True).to_csv(out('02_qc_table_combined.csv'))
+month_table(pcbs[pcbs['type'] == 'OS'], 'ready', False).to_csv(out('02_qc_table_os.csv'))
+month_table(pcbs[pcbs['type'] == 'IS'], 'ready', False).to_csv(out('02_qc_table_is.csv'))
+
+
+# ── batch summary tables ─────────────────────────────────────────────────────
+
+def batch_table(d, with_types):
+    rows = []
+    for batch, db in sorted(d.groupby('batch'), key=lambda kv: kv[0]):
+        for site, ds in list(db.groupby('site')) + [('Total', db)]:
+            n = len(ds)
+            c = ds['outcome'].value_counts()
+            r = {'Batch': batch, 'Site': site, 'Total': n}
+            if with_types:
+                r.update({'OS': int((ds['type'] == 'OS').sum()), 'IS': int((ds['type'] == 'IS').sum())})
+            r['Ready'] = int(c.get('Ready', 0))
+            if with_types:
+                r.update({'Ready OS': int(((ds['outcome'] == 'Ready') & (ds['type'] == 'OS')).sum()),
+                          'Ready IS': int(((ds['outcome'] == 'Ready') & (ds['type'] == 'IS')).sum())})
+            for k, lab in [('Unhappy', 'unhappy'), ('Graveyard', 'graveyard'), ('Not decided yet', 'yet')]:
+                r[f'Not ready ({lab})'] = int(c.get(k, 0))
+            r['Assembled'] = int(ds['assembled'].notna().sum())
+            for k in ['ready', 'unhappy', 'graveyard', 'yet']:
+                num = r['Ready'] if k == 'ready' else r[f'Not ready ({k})']
+                r[f'% {"ready" if k == "ready" else f"not ready ({k})"}'] = f'{100 * num / n:.0f}%' if n else 'N/A'
+            rows.append(r)
+    return pd.DataFrame(rows).set_index(['Batch', 'Site'])
+
+
+batch_table(pcbs, True).to_csv(out('02_batch_summary_all.csv'))
+batch_table(pcbs[pcbs['type'] == 'OS'], False).to_csv(out('02_batch_summary_os.csv'))
+batch_table(pcbs[pcbs['type'] == 'IS'], False).to_csv(out('02_batch_summary_is.csv'))
+
+
+# ── 03 QC outcomes per site, 04 backlog ──────────────────────────────────────
+
+print("Generating per-site QC outcome and backlog plots...")
+for pattern in ('03_*_qc_*.png', '04_backlog_*.png'):     # sites without IS / old Norbit-GO rows: no stale files
+    for f in Path(OUTPUT_DIR).glob(pattern):
+        f.unlink()
+OUTCOMES = ['Ready', 'Unhappy', 'Graveyard']
+BACKLOG_STEM = {'all': 'os_plus_is', 'os': 'os_only', 'is': 'is_only'}
+for label, (sel, what) in SELECTIONS.items():
+    d_sel = sel(pcbs)
+    for site in sites:
+        d = d_sel[d_sel['site'] == site]
+        if d.empty:          # e.g. IS flexes: Oklahoma only
+            continue
+        name = SITE_LABEL[site]
+        monthly = {o: per_month(d.loc[d['outcome'] == o, 'decided']) for o in OUTCOMES}
+        fig, ax = plt.subplots(figsize=(11, 5))
+        stacked_bar(ax, monthly, OUTCOME_COLOR, lines=[('Delivered', per_month(d['delivered']))])
+        ax.set_title(f'{name}: QC decisions per month ({what})')
+        ax.set_ylabel('PCBs / month')
+        finish(fig, out(f'03_monthly_qc_{label}_{safe(site)}.png'))
+
+        cum = {o: per_month(d.loc[d['outcome'] == o, 'decided'], cumulative=True) for o in OUTCOMES}
+        delivered = per_month(d['delivered'], cumulative=True)
+        decided = sum(cum.values())
+        # Ready split as on the Batch Status plots: a ready flex moves to 'Ready, assembled' when it is assembled
+        ready_asm = np.minimum(per_month(d.loc[d['outcome'] == 'Ready', 'assembled'], cumulative=True), cum['Ready'])
+        stack = {'Ready, assembled': ready_asm, 'Ready, not assembled': cum['Ready'] - ready_asm,
+                 'Unhappy': cum['Unhappy'], 'Graveyard': cum['Graveyard']}
+        x = np.arange(len(MONTHS))
+        fig, ax = plt.subplots(figsize=(11, 5))
+        cumulative_stack(ax, stack, OUTCOME_COLOR)
+        ax.fill_between(x, decided, delivered, color=OUTCOME_COLOR['Not decided yet'], alpha=0.45,
+                        linewidth=0, label='Backlog (no decision yet)')
+        ax.plot(x, delivered, color=INK, linewidth=2, label='Delivered')
+        for t in ax.texts:
+            if t.get_text().startswith('Total'):
+                t.remove()
+        ax.text(x[-1], delivered[-1] * 1.015, f'Delivered {int(delivered[-1])}', ha='right', va='bottom',
+                fontsize=10, color=INK, fontweight='bold')
+        ax.set_ylim(0, max(delivered.max(), 1) * 1.12)
+        handles, labs = ax.get_legend_handles_labels()
+        order = ['Delivered', 'Backlog (no decision yet)', 'Graveyard', 'Unhappy', 'Ready, not assembled',
+                 'Ready, assembled']
+        ax.legend([handles[labs.index(o)] for o in order], order, loc='upper left')
+        ax.set_title(f'{name}: cumulative QC decisions ({what})')
+        ax.set_ylabel('PCBs')
+        finish(fig, out(f'03_cumulative_qc_{label}_{safe(site)}.png'))
+
+        backlog = np.maximum(delivered - decided, 0)
+        fig, ax = plt.subplots(figsize=(11, 4))
+        ax.plot(x, backlog, color=SITE_COLOR[site], linewidth=2, marker='o', markersize=4)
+        ax.fill_between(x, 0, backlog, color=SITE_COLOR[site], alpha=0.12, linewidth=0)
+        if backlog.max() > 0:
+            i_max = int(np.argmax(backlog))
+            ax.annotate(f'peak {int(backlog[i_max])}', (x[i_max], backlog[i_max]), xytext=(0, 6),
+                        textcoords='offset points', ha='center', fontsize=9, color=INK2)
+        ax.annotate(f'now {int(backlog[-1])}', (x[-1], backlog[-1]), xytext=(4, 6), textcoords='offset points',
+                    ha='right', fontsize=10, color=INK, fontweight='bold')
+        ax.set_ylim(0, max(backlog.max(), 1) * 1.2)
+        month_axis(ax)
+        ax.set_title(f'{name}: PCBs delivered without a QC decision ({what})')
+        ax.set_ylabel('PCBs')
+        finish(fig, out(f'04_backlog_{BACKLOG_STEM[label]}_{safe(site)}.png'))
+
+
+# per site, by vendor (Norbit incl. NA and the Chile N4+N5 batch, GO, HR): decisions, yield, backlog
+VENDORS = ['Norbit', 'GO', 'HR']
+for site in sites:
+    d = pcbs[(pcbs['site'] == site) & pcbs['family'].isin(VENDORS)]
+    name = SITE_LABEL[site]
+    vend = [v for v in VENDORS if (d['family'] == v).any()]
+    lab = {}
+    for v in vend:
+        dv = d[d['family'] == v]
+        dec = int(dv['decided'].notna().sum())
+        yld = f', yield {100 * (dv["outcome"] == "Ready").sum() / dec:.0f}%' if dec else ''
+        lab[v] = f'{v} ({len(dv)} delivered{yld})'
+    monthly = {v: per_month(d.loc[d['family'] == v, 'decided']) for v in vend}
+    fig, ax = plt.subplots(figsize=(11, 5))
+    stacked_bar(ax, monthly, VENDOR_COLOR, lab, lines=[('Delivered', per_month(d['delivered']))])
+    ax.set_title(f'{name}: QC decisions per month, by flex vendor')
+    ax.set_ylabel('PCBs / month')
+    finish(fig, out(f'03_monthly_qc_vendor_{safe(site)}.png'))
+
+    cum = {v: per_month(d.loc[d['family'] == v, 'decided'], cumulative=True) for v in vend}
+    fig, ax = plt.subplots(figsize=(11, 5))
+    cumulative_stack(ax, cum, VENDOR_COLOR, {v: v for v in vend})
+    handles, labs = ax.get_legend_handles_labels()
+    ax.legend(handles, [lab[v] for v in labs], loc='upper left')
+    ax.set_title(f'{name}: cumulative QC decisions, by flex vendor')
+    ax.set_ylabel('PCBs decided')
+    finish(fig, out(f'03_cumulative_qc_vendor_{safe(site)}.png'))
+
+    x = np.arange(len(MONTHS))
+    fig, ax = plt.subplots(figsize=(11, 4))
+    top = 1
+    for v in vend:
+        dv = d[d['family'] == v]
+        bl = np.maximum(per_month(dv['delivered'], cumulative=True) - per_month(dv['decided'], cumulative=True), 0)
+        top = max(top, bl.max())
+        ax.plot(x, bl, color=VENDOR_COLOR[v], linewidth=2, marker='o', markersize=4, label=f'{v} (now {int(bl[-1])})')
+    ax.set_ylim(0, top * 1.2)
+    month_axis(ax)
+    ax.legend(loc='upper left')
+    ax.set_title(f'{name}: PCBs delivered without a QC decision, by flex vendor')
+    ax.set_ylabel('PCBs')
+    finish(fig, out(f'04_backlog_vendor_{safe(site)}.png'))
+
+
+# ── 05 batch status ──────────────────────────────────────────────────────────
+
 print("Generating batch status plots and tables...")
-df_all_batches = build_batch_table()
-all_batches = sorted(set(
-    simplify_batch_name(v['populated_batch'])
-    for site_info in pcb_ready_info.values()
-    for v in site_info.values()
-))
-is_related_cols = {'IS', 'Ready IS', '% not ready IS'}
+for f in Path(OUTPUT_DIR).glob('05_batch_*'):
+    f.unlink()
+STATUS = ['Ready, assembled', 'Ready, not assembled', 'Not decided yet', 'Unhappy', 'Graveyard']
+pcbs['status'] = np.where(pcbs['outcome'] != 'Ready', pcbs['outcome'],
+                          np.where(pcbs['assembled'].notna(), 'Ready, assembled', 'Ready, not assembled'))
+# bare Tecnomec PCBs in transit to Norbit are not populated batches: left off the Batch Status page
+batches = (pcbs[pcbs['family'] != 'Tecnomec'].groupby('batch')
+           .agg(raw=('batch_raw', 'first'), n=('pid', 'size')).reset_index())
+batches['date'] = batches['raw'].map(batch_date)
+batches = batches.sort_values(['date', 'batch'], ascending=[False, True], na_position='last')
+grid = []
+for b in batches.itertuples():
+    d = pcbs[pcbs['batch'] == b.batch]
+    tab = (d.groupby(['site', 'status']).size().unstack(fill_value=0)
+           .reindex(columns=STATUS, fill_value=0))
+    tab = tab.reindex([s for s in sites if s in tab.index])
+    tab['Total'] = tab[STATUS].sum(axis=1)
+    tab['Ready'] = tab['Ready, assembled'] + tab['Ready, not assembled']
+    tab['Assembled (any status)'] = d.groupby('site')['assembled'].count().reindex(tab.index, fill_value=0)
+    decided = tab['Total'] - tab['Not decided yet']
+    tab['% decided'] = (100 * decided / tab['Total']).round(0)
+    tab['QC yield %'] = (100 * tab['Ready'] / decided.where(decided > 0)).round(0)
+    tab.to_csv(out(f'05_batch_{safe(b.batch)}_table.csv'))
 
-for batch in all_batches:
-    df_batch = df_all_batches.loc[batch].copy()
+    fig, ax = plt.subplots(figsize=(11, 0.7 * len(tab) + 2.2))
+    y = np.arange(len(tab))[::-1]
+    left = np.zeros(len(tab))
+    tmax = max(tab['Total'].max(), 1)
+    for s in STATUS:
+        v = tab[s].to_numpy()
+        ax.barh(y, v, 0.6, left=left, color=OUTCOME_COLOR[s], edgecolor='white', linewidth=1, label=s)
+        for yi, vi, li in zip(y, v, left):
+            if vi >= 0.06 * tmax:
+                ax.text(li + vi / 2, yi, f'{int(vi)}', ha='center', va='center', fontsize=9,
+                        color=INK if s == 'Not decided yet' else 'white')
+        left += v
+    for yi, (site, r) in zip(y, tab.iterrows()):
+        yld = '' if pd.isna(r['QC yield %']) else f", yield {r['QC yield %']:.0f}%"
+        ax.text(r['Total'] + 0.01 * tmax, yi,
+                f"{int(r['Total'])}  ({r['% decided']:.0f}% decided{yld}, {int(r['Assembled (any status)'])} assembled)",
+                ha='left', va='center', fontsize=9.5, color=INK)
+    ax.set_yticks(y)
+    ax.set_yticklabels([SITE_LABEL[s] for s in tab.index])
+    ax.set_xlim(0, tmax * 1.75)
+    ax.grid(axis='y', visible=False)
+    ax.grid(axis='x', visible=True)
+    ax.set_xlabel('PCBs')
+    ax.set_title(f'Batch {batch_label(b.batch, b.date)}: {int(b.n)} PCBs')
+    ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.16), ncol=len(STATUS), fontsize=10,
+              handlelength=1.2, columnspacing=1.2)
+    finish(fig, out(f'05_batch_{safe(b.batch)}_status.png'))
+    tot_dec = int(decided.sum())
+    yld = f', yield {100 * tab["Ready"].sum() / tot_dec:.0f}%' if tot_dec else ''
+    grid.append(f'        <div class="grid-item"><div class="label">{batch_label(b.batch, b.date)}: {int(b.n)} PCBs, '
+                f'{100 * tot_dec / b.n:.0f}% decided{yld}, {int(d["assembled"].notna().sum())} assembled</div>'
+                f'<img src="plots/pcb/05_batch_{safe(b.batch)}_status.png" alt="Batch {b.batch}"></div>')
 
-    numeric_cols = df_batch.select_dtypes(include='number').columns
-    zero_cols = [c for c in numeric_cols if (df_batch[c] == 0).all() and c in is_related_cols]
-    df_batch = df_batch.drop(columns=zero_cols)
+if INDEX_HTML.exists():
+    html = INDEX_HTML.read_text()
+    pat = re.compile(r'<!-- PCB-BATCH-GRID-START -->.*?<!-- PCB-BATCH-GRID-END -->', re.S)
+    if pat.search(html):
+        html = pat.sub(lambda _: '<!-- PCB-BATCH-GRID-START -->\n' + '\n'.join(grid)
+                       + '\n        <!-- PCB-BATCH-GRID-END -->', html)
+        INDEX_HTML.write_text(html)
+        print(f"  {len(grid)} batches written to the Batch Status grid of {INDEX_HTML}")
+    else:
+        print(f"  no PCB-BATCH-GRID markers in {INDEX_HTML}; grid not updated")
 
-    for base_col, pct_col in (('Ready OS', '% ready OS'), ('Ready IS', '% ready IS')):
-        if base_col in zero_cols and pct_col in df_batch.columns:
-            df_batch = df_batch.drop(columns=[pct_col])
 
-    is_related_present = {'IS', 'Ready IS'}
-    all_is_zero = all(c in zero_cols for c in is_related_present
-                      if c in df_all_batches.loc[batch].columns)
-    if all_is_zero:
-        for col in ('Ready', 'OS'):
-            if col in df_batch.columns:
-                df_batch = df_batch.drop(columns=[col])
-        if 'Total' in df_batch.columns:
-            df_batch = df_batch.rename(columns={'Total': 'Total (OS)'})
-
-    safe = re.sub(r'[^A-Za-z0-9_-]', '_', batch)
-    plot_batch_status(df_batch, batch, out(f'05_batch_{safe}_status.png'))
-    df_batch.to_csv(out(f'05_batch_{safe}_table.csv'))
-print("  saved 05_batch_*_status.png + 05_batch_*_table.csv")
-
-# ── 06 V1.1 BOM check (cell 17) ──────────────────────────────────────────────
+# ── 06 V1.1 BOM check ────────────────────────────────────────────────────────
 
 print("Generating V1.1 BOM check...")
 v11_bom_versions = {'10', '11', '12'}
@@ -771,32 +460,23 @@ buf = io.StringIO()
 print(f"Data extracted on: {timestamp}\n", file=buf)
 print("PCBs with V1.1 BOM version:", file=buf)
 print("-" * 140, file=buf)
-
 found_any = False
 for flex_qc_site, info in pcb_ready_info.items():
-    site_v11 = [
-        (v['serial_number'], v['bom_version_label'],
-         simplify_batch_name(v['populated_batch']),
-         v['qc_done'], v['qc_month'],
-         v['current_location_code'], v['current_stage_code'])
-        for v in info.values()
-        if v.get('bom_version') in v11_bom_versions
-    ]
+    site_v11 = [(v['serial_number'], v['bom_version_label'], batch_key(v['populated_batch']), v['qc_done'],
+                 v['qc_month'], v['current_location_code'], v['current_stage_code'])
+                for v in info.values() if v.get('bom_version') in v11_bom_versions]
     if site_v11:
         found_any = True
         print(f"\n{flex_qc_site}: {len(site_v11)} V1.1 BOM PCBs", file=buf)
-        print(f"  {'Serial':<16} {'BOM':<10} {'Batch':<10} {'QC done':<10} {'QC month':<10} {'Location':<20} {'Stage'}", file=buf)
-        print(f"  {'-'*16} {'-'*10} {'-'*10} {'-'*10} {'-'*10} {'-'*20} {'-'*20}", file=buf)
+        print(f"  {'Serial':<16} {'BOM':<10} {'Batch':<12} {'QC done':<10} {'QC month':<10} {'Location':<20} {'Stage'}",
+              file=buf)
         for serial, bom, batch, qc_done, qc_month, loc, stage in sorted(site_v11):
             qc_str = qc_month if qc_done else 'not yet'
-            print(f"  {str(serial):<16} {str(bom):<10} {batch:<10} {str(qc_done):<10} "
+            print(f"  {str(serial):<16} {str(bom):<10} {batch:<12} {str(qc_done):<10} "
                   f"{qc_str:<10} {loc or 'N/A':<20} {stage or 'N/A'}", file=buf)
-
 if not found_any:
     print("None found — all PCBs in the final selection have V2 BOM.", file=buf)
-
 with open(out('06_v11_bom_check.txt'), 'w') as f:
     f.write(buf.getvalue())
-print("  saved 06_v11_bom_check.txt")
 
 print(f"\nDone. All outputs written to: {OUTPUT_DIR}")

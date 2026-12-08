@@ -21,7 +21,7 @@ help:
 	@echo "make grade       grade modules with ../module-grading -> data/graded.parquet"
 	@echo "make grade-v100  grade with module-grading v1.0.0 -> data/graded_v1.0.0.parquet"
 	@echo "make grade-all   grade + grade-v100 in parallel (~8 min, ~1 GB each)"
-	@echo "make pcb-data    refresh cache/pcb_data.json from the ITk PDB (itkdb credentials)"
+	@echo "make pcb-data    optional PDB cross-check: cache/pcb_data.json via itkdb (plots use the flex parquet)"
 	@echo "make plots       production plots -> web/plots/"
 	@echo "make inventory   inventory tables -> web/index.html, web/inventory/"
 	@echo "make yield       yield plots from the graded parquet -> web/plots/"
@@ -56,6 +56,8 @@ plots:
 	$(PYTHON) $(M)/plot_triplet_cumulative.py
 	$(PYTHON) $(M)/plot_flex_status.py
 	$(PYTHON) $(M)/analysis_pcb.py
+	$(PYTHON) $(M)/plot_flex_yield.py
+	$(PYTHON) $(M)/plot_flex_time.py
 
 inventory:
 	$(PYTHON) $(M)/make_inventory.py
