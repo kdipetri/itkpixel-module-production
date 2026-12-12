@@ -10,26 +10,30 @@ Produces `output/cluster_report/<CLUSTER>_<date>.md` (+ `_flow.png`, `_modules.c
 cluster leads: a basis for a 30-60 min discussion, and afterwards for internal triage
 (appendix module lists, CSV).
 
-Structure (`SECTIONS` in the script): one page each, in this order. Each page opens with automatic
-**For discussion** points.
-1. **Number of Modules:** pace table (rates, still to assemble / complete / loadable, projection),
-   monthly and cumulative plots.
-2. **Inventory:** stock and location summary.
-3. **Time to Completion and Possible Speed-ups:** stage sign-offs previous → last 60 d, time to
-   completion by quarter, time per site.
-4. **Yield:** a few points and the all-cluster yield plot. The points cover:
-   - window change, split into electrical at Final Cold vs BM-batch expectation, and removals;
-   - categories that are unusual vs the other clusters;
-   - at most 2 site flags and 2 batch flags.
-5. **Outcomes and Yield Drivers:** outcome / yield table, last vs previous 60 d, plus heatmaps of
-   failure category × month and Graveyard BAD flags × month.
-6. **Backlog:** open problem modules at month end, pulled to Unhappy early.
+Structure (`SECTIONS` in the script): one page each, in this order. Each page except Number of Modules
+opens with automatic **For discussion** points. Points are factual statements, not questions (user, Dec 2026).
+1. **Number of Modules:** *Recent rates* table (previous / last 60 d, change in monthly rate), *Needed rates*
+   table (remaining, needed rate per month), a projected-build line, monthly and cumulative plots. No points.
+2. **Inventory:** stock points (no stock table), anticipated bare-module shipments (allocated BMs not yet at the cluster, from the
+   production-plan sheet + parquets via `optimize_bm_distribution`; sheet batches not allocated yet), location summary.
+3. **Yield, last vs previous 60 d:** one table (modules / yield / failure categories as % of outcomes with the
+   change; categories > 1% in either window, at most 10; no time-to-completion rows) on the left, the all-cluster
+   yield plot on the right; one page (user, Dec 2026: the separate drivers page with heatmaps was too much).
+   Automatic points cover the window change (electrical at Final Cold vs BM-batch expectation, removals),
+   unusual categories, missing data, Graveyard, and at most 2 site and 2 batch flags. Keep only the 2-3 that
+   matter after checking: e.g. drop batch flags for known weak batches (Advafab #7 / #8) that explain a site's dip.
+4. **Time to Completion and Backlog** (one page): points = median and 90% time to complete, previous → last
+   60 d (first Final Cold), modules that became stuck (with the sites of the main stage), modules in Unhappy
+   > 60 d. Plots: time to completion by month assembled (`time_by_month`: median bar split by stage, 90%
+   whisker, quantiles over all modules of the month) and open problem modules at month end. The other completion
+   / backlog points are only in `_points.md`.
 
 After the body come the definitions and the triage appendix:
 - A: moved to Unhappy/Graveyard;
 - B: reached Final Cold but not loadable;
-- C: stuck, all time;
-- D: failure categories.
+- C: stuck, all time.
+
+The failure categories are in the Yield page table (no appendix D).
 
 All points are also collected in `<CLUSTER>_<date>_points.md`. How yield is attributed: electrical
 yield is a property of the BM batch; removals (Unhappy / Graveyard / stuck) are a handling / process
@@ -65,7 +69,7 @@ yield is a property of the BM batch; removals (Unhappy / Graveyard / stuck) are 
    - sharpen wording, e.g. name the batch behind a site's electrical shortfall from the CSV;
    - add at most one point per page when the data clearly show something the rules missed.
 
-   Tone: factual and collaborative; these go to the cluster lead. Mark hypotheses as such.
+   Tone: factual and collaborative; these go to the cluster lead. Write statements, not questions. Mark hypotheses as such.
    Don't attribute an electrical yield change to a site unless the batch comparison supports it.
    Re-running `cluster_report.py` overwrites these edits, so edit after the last run.
 5. **PDF** (the PDF is what goes to the cluster lead):

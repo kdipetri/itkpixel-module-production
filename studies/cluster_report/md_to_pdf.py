@@ -59,6 +59,9 @@ figcaption { font-size: 8.5pt; color: #555; font-style: italic; margin-top: 2pt;
 .grid figure img { max-height: 64mm; }
 h1 + p { margin-bottom: 8pt; }
 .pagebreak { break-before: page; }
+.tablefig { display: grid; grid-template-columns: auto 1fr; gap: 12pt; align-items: start; }
+.tablefig figure { margin: 6pt 0 0; }
+.tablefig figure img { max-height: 120mm; }
 """
 
 
@@ -137,6 +140,31 @@ def md_to_html(md: str, base: Path, title: str) -> str:
                 out.append(figs)
             continue
         if s.startswith("|"):
+            # tables (optionally with short bold labels between them) followed by exactly one image: the tables in a
+            # left column, the image on the right (e.g. the yield tables + the yield-by-cluster plot)
+            blocks, j = [], i
+            while True:
+                while j < len(lines) and not lines[j].strip():
+                    j += 1
+                if j < len(lines) and lines[j].strip().startswith("|"):
+                    rows = []
+                    while j < len(lines) and lines[j].strip().startswith("|"):
+                        rows.append(lines[j])
+                        j += 1
+                    blocks.append(_table(rows))
+                elif blocks and j < len(lines) and lines[j].strip().startswith("**") \
+                        and j + 2 < len(lines) and lines[j + 2].strip().startswith("|"):
+                    blocks.append(f"<p>{_inline(lines[j].strip())}</p>")
+                    j += 1
+                else:
+                    break
+            single = (j < len(lines) and IMG.match(lines[j].strip())
+                      and not (j + 1 < len(lines) and IMG.match(lines[j + 1].strip())))
+            if single:
+                a, src = IMG.match(lines[j].strip()).groups()
+                out.append(f'<div class="tablefig"><div>{"".join(blocks)}</div>{_figure(a, src, base)}</div>')
+                i = j + 1
+                continue
             rows = []
             while i < len(lines) and lines[i].strip().startswith("|"):
                 rows.append(lines[i])

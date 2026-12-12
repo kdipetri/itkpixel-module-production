@@ -15,3 +15,10 @@ Decisions the user made while building the cluster-lead report (Nov–Dec 2026):
 - Numbers on different pages must reconcile (user caught a CERN page-1 vs page-3 mismatch); show counts, not just rates.
 
 Related: [[denominator-stuck-loaded]], [[stage-timestamps-are-signoffs]]
+
+**Report layout feedback (user, 2026-12-08, UK report):**
+- Points are statements, never questions.
+- Number of Modules: *Recent rates* and *Needed rates* tables plus a projected-build line, with no discussion points.
+- Inventory: no stock table; anticipated BM shipments from the production-plan sheet.
+- One yield page: the last-vs-previous table (no time-to-completion rows) next to the yield-by-cluster plot. The drivers / Graveyard heatmap page was too much. Time to Completion comes after Yield.
+- Highlight only the 2-3 yield points that matter. Advafab #7 / #8 are known bad batches: don't flag them, or a site dip they explain (OX, Dec 2026). For UK, Dec 2026, the points kept were the missing-data rise and the stuck rise.

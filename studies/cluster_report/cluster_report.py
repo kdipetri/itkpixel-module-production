@@ -87,23 +87,19 @@ SECTIONS = [
         ("monthly_modules_{c}_thin.png", "Monthly production, thin quads"),
         ("cumulative_pipeline_{c}_thin.png", "Cumulative pipeline, thin quads")]),
     ("inventory", "Inventory", []),
-    ("completion", "Time to Completion and Possible Speed-ups", [
-        ("time_to_completion_km_by_quarter_{s}.png", "Time to completion by assembly quarter"),
-        ("@time_per_site", "Where the time goes for modules completed in the last {d} days (first Final Cold "
-                           "sign-off, or moved to Unhappy / Graveyard without one; later Final Colds are recoveries, "
-                           "not counted): time per site and stage, incl. shipping. 'Other' includes an Unhappy spell "
-                           "before the first Final Cold")]),
-    ("yield", "Yield", [("quad_cluster_yield.png", "Yield by cluster (all time)")]),
-    ("outcomes", "Outcomes and Yield Drivers, Last vs Previous {d} Days", [
-        ("yield_drivers_by_month_count_{s}.png", "Failed modules by category and month assembled"),
-        ("graveyard_bad_flags_by_graveyard_month_{c}.png", "Graveyard modules: BAD flags vs month moved to Graveyard")]),
-    ("backlog", "Backlog", [
-        ("problem_backlog_monthly_{s}.png", "Open problem modules at month end"),
-        ("problem_backlog_uh_early_by_month_{s}.png", "Pulled to Unhappy early, by stage and month")]),
+    # one yield page: last vs previous table + yield by cluster (user, Dec 2026: the separate outcomes / drivers page
+    # with the heatmaps was too much)
+    ("yield", "Yield, Last vs Previous {d} Days", [("quad_cluster_yield.png", "Yield by cluster (all time)")]),
+    # time to completion and backlog on one page (user, Dec 2026)
+    ("completion", "Time to Completion and Backlog", [
+        ("@time_by_month", "Time to completion by month assembled"),
+        ("problem_backlog_monthly_{s}.png", "Open problem modules at month end")]),
 ]
 # Point groups shown per section (in this order); at most MAX_POINTS[group] from each.
-SECTION_POINTS = {"modules": ["modules"], "inventory": ["inventory"], "completion": ["completion"],
-                  "yield": ["yield", "site", "batch"], "outcomes": ["outcomes"], "backlog": ["backlog"]}
+# Time to Completion and Backlog: only the median / 90% change and the stuck / long-Unhappy points (user, Dec 2026);
+# the other completion and backlog points are still in _points.md.
+SECTION_POINTS = {"modules": [], "inventory": ["inventory"], "completion": ["time", "backlog_main"],
+                  "yield": ["yield", "outcomes", "site", "batch"]}
 MAX_POINTS = {"site": 2, "batch": 2, "completion": 4}
 # Points whose text starts with one of these come first in their group (most useful for the discussion).
 POINT_PRIORITY = ("Median assembly", "Largest queue", "No ", "open modules assembled")
@@ -242,9 +238,8 @@ class ClusterReport:
                                "Moved to Unhappy after Final Cold", "Moved to Graveyard", "Became stuck",
                                "**Outcomes (yield denominator)**"]),
                   ("Yield (of outcomes)", [lbl for _, lbl in TIERS]
-                   + ["Electrical yield at Final Cold (excl. missing data)"]),
-                  ("Time to completion (first Final Cold; later ones are recoveries)",
-                   ["First Final Cold sign-off in the window", "Median days, assembly → first Final Cold"])]
+                   + ["Electrical yield at Final Cold (excl. missing data)"])]
+        # time to completion is on its own page (user, Dec 2026)
         rows = []
         for g, keys in groups:
             rows.append({"": f"**{g}**", f"Previous {self.days} d": "", f"Last {self.days} d": "", "Change": ""})
@@ -260,6 +255,19 @@ class ClusterReport:
                     fmt, ch = str, _pp(c - p)
                 rows.append({"": f"&nbsp;&nbsp;{k}", f"Previous {self.days} d": fmt(p), f"Last {self.days} d": fmt(c),
                              "Change": ch})
+        # failure categories (highest-priority failing test), % of outcomes: those > 1% in either window, at most 10
+        cnt = {k: self.outcomes(k)["_cat"].value_counts() for k in ("prev", "cur")}
+        n = {k: len(self.outcomes(k)) for k in ("prev", "cur")}
+        frac = {k: (cnt[k] / n[k] if n[k] else cnt[k] * 0.0) for k in ("prev", "cur")}
+        cats = sorted(set(cnt["prev"].index) | set(cnt["cur"].index), key=lambda c: -frac["cur"].get(c, 0))
+        cats = [c for c in cats if max(frac["prev"].get(c, 0), frac["cur"].get(c, 0)) > 0.01][:10]
+        if cats:
+            rows.append({"": "**Failure categories (% of outcomes)**", f"Previous {self.days} d": "",
+                         f"Last {self.days} d": "", "Change": ""})
+            for c in cats:
+                p, q = frac["prev"].get(c, 0.0), frac["cur"].get(c, 0.0)
+                rows.append({"": f"&nbsp;&nbsp;{c}", f"Previous {self.days} d": f"{p:.0%}",
+                             f"Last {self.days} d": f"{q:.0%}", "Change": f"{_pp((q - p) * 100)} pp"})
         self._yield_points()
         return pd.DataFrame(rows).to_markdown(index=False, colalign=("left", "right", "right", "right"))
 
@@ -288,20 +296,26 @@ class ClusterReport:
         early = int((o1["_outcome"] == "unhappy_incomplete").sum())
         if early >= 3:
             self.points["backlog"].append(
-                f"{early} modules moved to Unhappy before Final Cold in the last {self.days} d: waiting for a "
-                "decision, rework, or test capacity?")
+                f"{early} modules moved to Unhappy before Final Cold in the last {self.days} d.")
         late = int((o1["_outcome"] == "unhappy_complete").sum())
         if late >= 3:
             self.points["outcomes"].append(f"{late} modules moved to Unhappy after their Final Cold in the last "
-                                            f"{self.days} d: what was found after QC?")
+                                            f"{self.days} d.")
         fc0, fc1 = (int((o["_outcome"] == "fc").sum()) for o in (o0, o1))
         if fc0 and abs(fc1 - fc0) >= max(10, 0.25 * fc0):
             self.points["completion"].append(f"Final Cold completions {fc0} → {fc1} ({(fc1 - fc0) / fc0:+.0%}).")
         tt = {k: self.completion(w).loc[lambda x: x["fc"], "days"] for k, w in (("p", "prev"), ("c", "cur"))}
+        if min(len(tt["p"]), len(tt["c"])) >= MIN_N:
+            self.points["time"].append(
+                f"Median time to complete (assembly → first Final Cold, modules completing in each window): "
+                f"{tt['p'].median():.0f} → {tt['c'].median():.0f} d ({tt['c'].median() - tt['p'].median():+.0f} d).")
+            self.points["time"].append(
+                f"90% of those modules completed within {tt['p'].quantile(0.9):.0f} → {tt['c'].quantile(0.9):.0f} d "
+                f"({tt['c'].quantile(0.9) - tt['p'].quantile(0.9):+.0f} d).")
         if min(len(tt["p"]), len(tt["c"])) >= MIN_N and abs(tt["c"].median() - tt["p"].median()) >= 15:
             self.points["completion"].append(
                 f"Median assembly → first Final Cold {tt['p'].median():.0f} → {tt['c'].median():.0f} d for modules "
-                f"completing in each window: which sites / stages changed (time per site plot)?")
+                f"completing in each window (see the time per site plot).")
 
     # -- 2. pace vs target ---------------------------------------------------
     def pace(self) -> str:
@@ -317,45 +331,34 @@ class ClusterReport:
         asm_total, n_out = len(self.a), len(self.d)
         loadable_total = int((self.d[lc] == 1).sum())
         y_cur = self.ly(self.outcomes("cur"))
-        lines = ["| | Value |", "|---|---|"]
+        recent = [f"| | Previous {self.days} d | Last {self.days} d | Change in monthly rate |", "|---|---|---|---|"]
         for key, lbl in (("asm", "Assembled"), ("qc", "Through QC (Final Cold or later, Unhappy, Graveyard, stuck)"),
                          ("ld", "Loadable")):
+            r0, r1 = rate[key]["prev"], rate[key]["cur"]
             n0, n1 = (round(rate[key][k] * per_month) for k in ("prev", "cur"))
-            lines.append(f"| {lbl}, previous → last {self.days} d | {n0} → {n1} "
-                         f"({rate[key]['prev']:.0f} → {rate[key]['cur']:.0f} / month) |")
-        need = {}
+            chg = f" ({(r1 - r0) / r0:+.0%})" if r0 else ""
+            recent.append(f"| {lbl} | {n0} | {n1} | {r0:.0f} → {r1:.0f} / month{chg} |")
+        needed = ["| | Remaining | Needed rate |", "|---|---|---|"]
         if build:
             left_a, left_q = max(build - asm_total, 0), max(build - n_out, 0)
-            need["asm"], need["qc"] = left_a / m_asm, left_q / m_done
-            lines += [f"| Still to assemble by {ASSEMBLY_END:%d %b %Y} ({m_asm:.1f} months): build target {build} − "
-                      f"{asm_total} assembled | {left_a} → **{need['asm']:.0f} / month** |",
-                      f"| Still to complete by {COMPLETION_END:%d %b %Y} ({m_done:.1f} months): build target {build} − "
-                      f"{n_out} through QC | {left_q} → **{need['qc']:.0f} / month** |"]
+            needed += [f"| To assemble by {ASSEMBLY_END:%d %b %Y} ({m_asm:.1f} months): build target {build} − "
+                       f"{asm_total} assembled | {left_a} | **{left_a / m_asm:.0f} / month** |",
+                       f"| To complete by {COMPLETION_END:%d %b %Y} ({m_done:.1f} months): build target {build} − "
+                       f"{n_out} through QC | {left_q} | **{left_q / m_done:.0f} / month** |"]
         if deliver:
             left_l = max(deliver - loadable_total, 0)
-            need["ld"] = left_l / m_done
-            lines.append(f"| Loadable still needed by {COMPLETION_END:%d %b %Y}: deliver target {deliver} − "
-                         f"{loadable_total} loadable | {left_l} → **{need['ld']:.0f} / month** |")
+            needed.append(f"| Loadable by {COMPLETION_END:%d %b %Y}: deliver target {deliver} − {loadable_total} "
+                          f"loadable | {left_l} | **{left_l / m_done:.0f} / month** |")
+        out = f"**Recent rates**\n\n" + "\n".join(recent)
+        if len(needed) > 2:
+            out += "\n\n**Needed rates**\n\n" + "\n".join(needed)
         if build and deliver and y_cur == y_cur:
-            proj = loadable_total + y_cur * max(build - n_out, 0)
-            lines.append(f"| Projected loadable at build target: {loadable_total} + last-{self.days}-d yield "
-                         f"({y_cur:.0%}) × {max(build - n_out, 0)} not yet through QC | {proj:.0f} "
-                         f"({proj - deliver:+.0f} vs deliver) |")
-            if proj < deliver:
-                self.points["modules"].append(
-                    f"At the last-{self.days}-d yield ({y_cur:.0%}) the build target gives ~{proj:.0f} loadable "
-                    f"quads, {deliver - proj:.0f} short of the deliver target ({deliver}): more modules to build, "
-                    "or a yield recovery (which BM batches are coming)?")
-        what = {"asm": "assembly", "qc": "through QC", "ld": "loadable"}
-        short = [f"{what[k]} {rate[k]['cur']:.0f} vs {n:.0f}" for k, n in need.items() if rate[k]["cur"] < 0.9 * n]
-        if short:
-            self.points["modules"].append(f"Below the pace the targets need (per month, last {self.days} d vs needed): "
-                                          + "; ".join(short) + ". What limits it: parts, people, tooling or test "
-                                          "capacity?")
-        if need and all(rate[k]["cur"] >= 0.9 * n for k, n in need.items()):
-            self.points["modules"].append("All three rates are at or above what the targets need: keep the pace "
-                                          "(any risks ahead: holidays, parts, people)?")
-        return "\n".join(lines)
+            left_q = max(build - n_out, 0)
+            proj = loadable_total + y_cur * left_q
+            out += (f"\n\n**Projected build:** {loadable_total} loadable so far + last-{self.days}-d loadable yield "
+                    f"({y_cur:.0%}) × {left_q} modules not yet through QC = **{proj:.0f} loadable quads** at the "
+                    f"build target ({build}), {proj - deliver:+.0f} vs the deliver target ({deliver}).")
+        return out
 
     def activity(self) -> str:
         """Distinct modules signing off each key stage, per site of the sign-off: last vs previous window
@@ -394,7 +397,7 @@ class ClusterReport:
                                                f"({(c.sum() - p.sum()) / p.sum():+.0%}).")
             for site in t.index[(p >= 10) & (c == 0)]:
                 self.points["completion"].append(f"No {col} sign-offs at {site} in the last {self.days} d "
-                                               f"({p[site]} before): moved elsewhere, paused, or not signed off?")
+                                               f"({p[site]} before).")
         t.loc["**Total**"] = t.sum()
         out = pd.DataFrame(index=t.index)
         for _, col in ACTIVITY_STAGES:
@@ -441,8 +444,7 @@ class ClusterReport:
             word = "below" if b["e"] < b["e_exp"] else "above"
             self.points["site"].append(
                 f"{site}: electrical yield at Final Cold {b['e']:.0%} (n = {b['n_fc']}, last {self.days} d), {word} "
-                f"the {b['e_exp']:.0%} its BM batches reach elsewhere: "
-                + ("testing / handling at the site, or a bad sub-lot?" if word == "below" else "what works well here?"))
+                f"the {b['e_exp']:.0%} its BM batches reach elsewhere.")
         if b["n"] >= MIN_N and c["n"] and (b["rm"] - c["rm"]) * 100 >= SITE_FLAG_PP:
             self.points["site"].append(
                 f"{site}: {b['rm']:.0%} of outcomes removed (Unhappy / Graveyard / stuck) vs {c['rm']:.0%} for the "
@@ -484,10 +486,13 @@ class ClusterReport:
             cnt[key] = o["_cat"].value_counts()
         cats = sorted(set(cnt["prev"].index) | set(cnt["cur"].index),
                       key=lambda c: -cnt["cur"].get(c, 0))
-        rows = [{"Category (highest-priority failing test)": c,
+        # yield page: categories with > 1% of outcomes in either window, at most 10 (user, Dec 2026)
+        big = [c for c in cats if max(cnt["prev"].get(c, 0) / max(ns["prev"], 1),
+                                      cnt["cur"].get(c, 0) / max(ns["cur"], 1)) > 0.01][:10]
+        rows = [{"Failure category (highest-priority failing test)": c,
                  f"Previous {self.days} d": f"{cnt['prev'].get(c, 0)} ({_pct(cnt['prev'].get(c, 0), ns['prev'])})",
                  f"Last {self.days} d": f"{cnt['cur'].get(c, 0)} ({_pct(cnt['cur'].get(c, 0), ns['cur'])})"}
-                for c in cats]
+                for c in big]
         if cats and ns["cur"] >= MIN_N:
             grow = max(cats, key=lambda c: cnt["cur"].get(c, 0) / ns["cur"]
                        - (cnt["prev"].get(c, 0) / ns["prev"] if ns["prev"] else 0))
@@ -499,14 +504,8 @@ class ClusterReport:
         miss = int(cnt["cur"].get("Missing data only", 0))
         if miss >= 3:
             self.points["yield"].append(f"{miss} modules in the last {self.days} d are not loadable only because "
-                                           "test data are missing: upload or retest? (appendix B)")
-        # most frequent individual cuts in the current window
-        cuts = collections.Counter(c for s in self.outcomes("cur")["_cuts"] for c in s)
-        cut_rows = [{"Cut": _cut_label(c), "Modules failing it": n} for c, n in cuts.most_common(10)]
-        out = _md_table(pd.DataFrame(rows), index=False)
-        out += f"\n\nMost frequent individual cuts among the last {self.days} d's non-loadable modules " \
-               "(a module can fail several):\n\n" + _md_table(pd.DataFrame(cut_rows), index=False)
-        return out
+                                           "test data are missing (appendix B).")
+        return _md_table(pd.DataFrame(rows), index=False)   # the most-frequent-cuts table was dropped (user, Dec 2026)
 
     # -- 6. WIP and stock ------------------------------------------------------
     def wip(self) -> str:
@@ -532,19 +531,19 @@ class ClusterReport:
             st = q.index[0]
             self.points["completion"].append(
                 f"Largest queue: {st}, {q.iloc[0]} open modules ({q.iloc[0] / q.sum():.0%} of open; median "
-                f"{t.at[st, 'Median days since last sign-off']:.0f} d since their last sign-off). Can it be sped up?")
+                f"{t.at[st, 'Median days since last sign-off']:.0f} d since their last sign-off).")
         old = int((age > STUCK_MIN_AGE_DAYS).sum())
         if old >= 5:
             self.points["completion"].append(f"{old} open modules assembled more than {STUCK_MIN_AGE_DAYS} d ago "
-                               f"({n_stuck} of them stuck: no sign-off for > 90 d). Plan for each?")
+                               f"({n_stuck} of them stuck: no sign-off for > 90 d).")
         unh = self.a[self.a["MODULE.currentStage_code"] == "MODULE/UNHAPPY"]
         wait = (self.ref - unh["_last_change"]).dt.days
         txt = _md_table(t.astype(object))
         note = (f"Currently Unhappy: **{len(unh)}** (median {wait.median():.0f} d since moved; "
                 f"{(wait > 60).sum()} > 60 d)." if len(unh) else "Currently Unhappy: **0**.")
         if (wait > 60).sum() >= 5:
-            self.points["backlog"].append(f"{(wait > 60).sum()} modules have sat in Unhappy for more than 60 d: "
-                               "decide (rework / Graveyard / accept)?")
+            self.points["backlog"].append(f"{(wait > 60).sum()} modules have sat in Unhappy for more than 60 d.")
+            self.points["backlog_main"].append(self.points["backlog"][-1])
         return txt, note
 
     def unusual_drivers(self) -> None:
@@ -572,8 +571,12 @@ class ClusterReport:
         if len(st) >= 3:
             where = ", ".join(f"{_short_stage(k)} {v}" for k, v in st["MODULE.currentStage_code"].value_counts()
                               .head(3).items())
-            self.points["backlog"].append(f"{len(st)} modules became stuck in the last {self.days} d ({where}): "
-                                           "really stalled, or done but not signed off? (appendix C)")
+            top = st["MODULE.currentStage_code"].value_counts().index[0]
+            sites = ", ".join(f"{k} ({v})" for k, v in st.loc[st["MODULE.currentStage_code"] == top,
+                                                               "MODULE.institution_code"].value_counts().items())
+            self.points["backlog"].append(f"{len(st)} modules became stuck in the last {self.days} d ({where}; appendix C)."
+                                          f" The {_short_stage(top)} ones are at {sites}.")
+            self.points["backlog_main"].append(self.points["backlog"][-1])
         g0, g1 = o0[o0["_outcome"] == "graveyard"], o1[o1["_outcome"] == "graveyard"]
         if len(g1) or len(g0):
             sites = ", ".join(f"{k} {v}" for k, v in g1["MODULE.institution_code"].value_counts().items())
@@ -584,7 +587,7 @@ class ClusterReport:
             if flags:
                 line += " Most common BAD flags: " + ", ".join(f"{k} ({v})" for k, v in flags.most_common(3)) + "."
             if len(g1) >= 3:
-                line += " Graveyard losses are mostly handling / process, not the batch: which step?"
+                line += " Graveyard losses are mostly handling / process, not the batch."
             self.points["outcomes"].append(line)
 
     def stock(self) -> str:
@@ -603,11 +606,50 @@ class ClusterReport:
             wk = "Less than 1 week" if weeks < 1.5 else f"Only ~{weeks:.0f} weeks"
             self.points["inventory"].append(f"{wk} of {short} in stock at the current pace "
                                f"({bm} BMs, {flex} flexes, {per_week:.0f} assembled/week).")
+            sp = self.supply
+            if short == "bare modules" and sp is not None and self.c in sp["label"]:
+                p = sp["pending"]
+                p = p[(p["cluster"] == sp["label"][self.c]) & (p["status"] != "stale (ignored)")]
+                soon = int(p.loc[pd.to_datetime(p["expected"]) <= sp["today"] + pd.Timedelta(days=60), "pending"].sum())
+                if soon:
+                    self.points["inventory"].append(f"{soon} more bare modules are expected within 60 days "
+                                                    f"(~{soon / per_week:.0f} weeks at this pace).")
         date = pd.Timestamp(path.stat().st_mtime, unit="s").date()
         return (f"| Unassembled flexes | Unassembled bare modules | Assembled / week (last {self.days} d) | "
                 f"Weeks of stock (limiting part) |\n|---|---|---|---|\n"
                 f"| {flex} | {bm} | {per_week:.1f} | {weeks:.0f} |\n\n"
                 f"_From the website inventory table ({path.name}, {date})._")
+
+    supply: dict | None = None
+
+    def shipments(self) -> str:
+        """Expected bare-module arrivals for this cluster (see bm_supply)."""
+        sp = self.supply
+        if sp is None:
+            return "_Bare-module shipments not available (production-plan sheet or parquets could not be read)._"
+        name = sp["label"].get(self.c)
+        if name is None:
+            return ""
+        p = sp["pending"]
+        p = p[(p["cluster"] == name) & (p["status"] != "stale (ignored)")]
+        out = [f"**Anticipated bare-module shipments** (production-plan sheet, {sp['sheet_date']})"]
+        if len(p):
+            rows = ["| Batch | Allocated (sheet) | Already here | Still to arrive | Ship date (sheet) |",
+                    "|---|---|---|---|---|"]
+            for _, r in p.sort_values("expected").iterrows():
+                ship = f"{r['ship']:%d %b %Y}" if pd.notna(r["ship"]) else "–"
+                rows.append(f"| {r['vendor']} {r['batch']} | {r['sheet']} | {r['at_site']} | **{r['pending']}** | {ship} |")
+            soon = p[pd.to_datetime(p["expected"]) <= sp["today"] + pd.Timedelta(days=60)]["pending"].sum()
+            out += ["\n".join(rows), f"{p['pending'].sum()} bare modules still to arrive"
+                    + (f", {soon} of them expected within 60 days." if soon < p["pending"].sum() else ".")]
+        else:
+            out.append("No allocated bare modules still to arrive.")
+        u = sp["unallocated"]
+        if len(u):
+            out.append("Sheet batches not allocated to clusters yet: " + ", ".join(
+                f"{r['vendor']} {r['batch']} ({int(r['expected'])} BMs, {r['date']:%b %Y})" for _, r in u.iterrows())
+                + ".")
+        return "\n\n".join(out)
 
     # -- appendix -----------------------------------------------------------------
     def triage(self) -> tuple[str, pd.DataFrame]:
@@ -662,13 +704,13 @@ class ClusterReport:
         shutil.copy2(src, dest_dir / src.name)
         return f"{dest_dir.name}/{src.name}"
 
-    def completion(self, key: str) -> pd.DataFrame:
-        """Modules completing in window `key`, for the time-to-completion numbers. Completion = the module's
-        FIRST Final-Cold-or-later sign-off (later Final Colds are recoveries, studied separately); modules
-        that never reached Final Cold complete at their first move to Unhappy / Graveyard. Time runs from
-        the first MODULE/INIT. Columns: days, event, legs, fc (True if the completion is a Final Cold)."""
-        if key in self._completion:
-            return self._completion[key]
+    def _all_completion(self) -> pd.DataFrame:
+        """Every module of the cluster that has completed: completion = its FIRST Final-Cold-or-later sign-off
+        (later Final Colds are recoveries, studied separately); modules that never reached Final Cold complete at
+        their first move to Unhappy / Graveyard. Time runs from the first MODULE/INIT.
+        Columns: done (completion time), days, event, legs, fc (True if the completion is a Final Cold)."""
+        if "all" in self._completion:
+            return self._completion["all"]
         rows = {}
         for idx, r in self.a.iterrows():
             h = sorted(_history(r["MODULE.stages"]), key=lambda x: x[1])
@@ -679,14 +721,101 @@ class ClusterReport:
             fc = pd.notna(done)
             if not fc:
                 done = next((t for c, t in h if c in UG_STAGES and t >= init), pd.NaT)
-            if pd.isna(done) or not self._in(pd.Series([done]), key).iloc[0]:
+            if pd.isna(done):
                 continue
             # an Unhappy / Graveyard spell before the first Final Cold doesn't stop the clock ('Other')
             h2 = [("MODULE/EARLIER_UNHAPPY" if (c in DONE_CODES and t < done) else c, t) for c, t in h if t <= done]
-            rows[idx] = {"days": (done - init).total_seconds() / 86400, "event": True, "fc": fc,
+            rows[idx] = {"done": done, "days": (done - init).total_seconds() / 86400, "event": True, "fc": fc,
                          "legs": _legs(h2, init, done, r["MODULE.institution_code"], r["MODULE.locations"])}
-        out = pd.DataFrame.from_dict(rows, orient="index", columns=["days", "event", "legs", "fc"])
-        self._completion[key] = out
+        out = pd.DataFrame.from_dict(rows, orient="index", columns=["done", "days", "event", "legs", "fc"])
+        self._completion["all"] = out
+        return out
+
+    def completion(self, key: str) -> pd.DataFrame:
+        """Modules completing in window `key` (see _all_completion), for the time-to-completion numbers."""
+        c = self._all_completion()
+        return c[self._in(c["done"], key)] if len(c) else c
+
+    def time_by_month(self, dest_dir: Path) -> Path | None:
+        """Time to completion per assembly month: bar = median days from assembly to completion, split into stage
+        groups by their share of the mean time of the completed modules (as the website's 'where the time goes');
+        whisker = 90th percentile. Quantiles are over ALL modules assembled that month, open ones counting as
+        not done yet, so the median is shown once >= 50% of the month's modules have completed and the 90% whisker
+        once >= 90% have (stuck modules never complete)."""
+        import matplotlib.pyplot as plt
+        from plot_time_to_completion import STAGE_GROUPS
+        comp = self._all_completion()
+        a = self.a[self.a["_asm"].notna()]
+        if not len(a):
+            return None
+        month = a["_asm"].dt.tz_localize(None).dt.to_period("M") if a["_asm"].dt.tz is not None \
+            else a["_asm"].dt.to_period("M")
+        ref = self.ref.tz_localize(None) if self.ref.tzinfo else self.ref
+        months = pd.period_range(max(month.min(), (ref - pd.Timedelta(days=455)).to_period("M")),
+                                 ref.to_period("M"), freq="M")
+        colors = {g: col for g, _, col in STAGE_GROUPS}
+        names = [g for g, _, _ in STAGE_GROUPS]
+        rows = []
+        for m in months:
+            idx = month.index[month == m]
+            if len(idx) < 5:
+                rows.append((m, len(idx), 0, np.nan, np.nan, {}))
+                continue
+            done = comp["days"].reindex(idx).dropna()
+            t = np.sort(np.concatenate([done.values, np.full(len(idx) - len(done), np.inf)]))
+            q = lambda f: t[int(np.ceil(f * len(t))) - 1]
+            med, p90 = q(0.5), q(0.9)
+            share = collections.Counter()
+            for legs in comp["legs"].reindex(done.index):
+                for _, d in legs:
+                    for g, v in d.items():
+                        share[g if g in colors else "Other"] += v
+            rows.append((m, len(idx), len(done), med, p90, share))
+        if not any(np.isfinite(r[3]) for r in rows):
+            return None
+        fig, ax = plt.subplots(figsize=(10, 4.9))  # same aspect as problem_backlog_monthly
+        x = np.arange(len(rows))
+        used = set()
+        for xi, (m, n, nd, med, p90, share) in zip(x, rows):
+            if np.isfinite(med):
+                tot = sum(share.values()) or 1
+                bottom = 0
+                for g in names:
+                    h = med * share.get(g, 0) / tot
+                    if h > 0:
+                        ax.bar(xi, h, bottom=bottom, width=0.7, color=colors[g], edgecolor="white", linewidth=0.6,
+                               label=g if g not in used else None, zorder=2)
+                        used.add(g)
+                        bottom += h
+                if np.isfinite(p90):
+                    ax.errorbar(xi, med, yerr=[[0], [p90 - med]], fmt="none", ecolor="#333333", elinewidth=1.6,
+                                capsize=5, capthick=1.6, zorder=3)
+                    ax.text(xi, p90 + 4, f"{p90:.0f}", ha="center", va="bottom", fontsize=7, color="#333333")
+                ax.text(xi, med + 2, f"{med:.0f}", ha="center", va="bottom", fontsize=7, color="#191919",
+                        fontweight="bold", zorder=4, bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none"))
+            elif n:
+                ax.text(xi, 4, f"{nd / n:.0%}\ndone", ha="center", va="bottom", fontsize=6.5, color="#666666")
+            ax.text(xi, -0.02, f"{n}", ha="center", va="top", fontsize=7, color="#666666",
+                    transform=ax.get_xaxis_transform())
+        ax.set_xlim(-0.6, len(rows) - 0.4)
+        ax.set_xticks(x)
+        ax.set_xticklabels([r[0].strftime("%b %y") for r in rows], fontsize=8, rotation=90)
+        ax.tick_params(axis="x", pad=14)
+        ax.set_ylabel("Days from assembly to completion")
+        ax.set_xlabel("Month assembled (number of modules above the month)", fontsize=9)
+        ax.grid(axis="x", visible=False)
+        ax.grid(axis="y", linestyle="--", alpha=0.5)
+        ax.set_axisbelow(True)
+        label = self.name.replace("_", " ")
+        ax.set_title(f"{label}: time to completion by month assembled\n(bar = median, split by stage; "
+                     "whisker = 90% of modules)", loc="left", fontsize=11)
+        h, lab = ax.get_legend_handles_labels()
+        ax.legend(h[::-1], lab[::-1], loc="upper right", ncol=2, fontsize=7, frameon=True, framealpha=0.9)
+        # the definitions (completion, quantiles over all modules of the month, stage split) are in the caption
+        dest_dir.mkdir(exist_ok=True)
+        out = dest_dir / f"time_by_month_assembled_{self.name}.png"
+        fig.savefig(out, dpi=200, bbox_inches="tight")
+        plt.close(fig)
         return out
 
     def time_per_site(self, dest_dir: Path) -> Path | None:
@@ -722,17 +851,16 @@ class ClusterReport:
         self.by_batch()  # discussion flags only
         self.problem_points()
         _, unhappy = self.wip()
-        stock = self.stock()
+        self.stock()  # inventory discussion points only; no table on the page
         loc = self._inventory_csv("location_inventory_{c}.csv")
         self.unusual_drivers()
         # Report text per section: (before the plots, after the plots)
         text = {
-            "modules": (f"**Pace vs targets**\n\n{pace}", ""),
-            "inventory": (f"**Stock**\n\n{stock}", f"**Location summary** (website table)\n\n{loc}" if loc else ""),
-            "completion": (f"**Modules through key stages, previous → last {self.days} d** (by site where the stage "
-                           f"was done; Assembled and Final Cold dated as on the other pages)\n\n{activity}", ""),
-            "outcomes": (headline, ""),
-            "backlog": ("", unhappy),
+            "modules": (pace, ""),
+            # the stock numbers are in the discussion points and the location table (stock() sets the points)
+            "inventory": (self.shipments(),
+                          f"**Location summary** (website table)\n\n{loc}" if loc else ""),
+            "yield": (headline, ""),
         }
         sections = []
         for sec, title, plots in SECTIONS:
@@ -740,6 +868,11 @@ class ClusterReport:
             imgs = []
             for tmpl, cap in plots:
                 cap = cap.format(d=self.days)
+                if tmpl == "@time_by_month":
+                    f = self.time_by_month(plot_dir)
+                    if f is not None:
+                        imgs.append(f"![{cap}]({plot_dir.name}/{f.name})")
+                    continue
                 if tmpl == "@time_per_site":
                     f = self.time_per_site(plot_dir)
                     if f is not None:
@@ -759,10 +892,9 @@ class ClusterReport:
             # Images on consecutive lines are laid out side by side by md_to_pdf.py.
             sections.append((title.format(d=self.days), "\n\n".join(x for x in (before, "\n".join(imgs), after) if x)))
         appendix, csv = self.triage()
-        appendix += f"\n\n### D. Failure categories, last {self.days} d vs previous {self.days} d\n\n{drivers}"
         csv.to_csv(OUTPUT / f"{stem}_modules.csv", index=False)
         # Discussion points are shown at the top of each tab; also collected in _points.md (skill / internal use).
-        pts = "\n\n".join(f"## {tab}\n\n" + "\n".join(f"- {p}" for p in v) for tab, v in self.points.items() if v)
+        pts = "\n\n".join(f"## {tab}\n\n" + "\n".join(f"- {p}" for p in v) for tab, v in self.points.items() if v and tab not in ("time", "backlog_main"))
         (OUTPUT / f"{stem}_points.md").write_text(f"# {self.name}: automatic discussion points ({date})\n\n"
                                                   f"{pts or 'No automatic flags raised.'}\n")
         note = (f"  \n_Note: {len(stale)} website plots are older than the graded parquet; run `make website` "
@@ -789,6 +921,35 @@ class ClusterReport:
         return str(out)
 
 
+def bm_supply() -> dict | None:
+    """Bare-module shipments from the production-plan sheet (BM (quads) by batches tab) and the parquets, with the
+    same logic as studies/capacity_planning/optimize_bm_distribution.py: allocated BMs not yet at each cluster
+    (expected arrival = sheet date + the measured shipping lag, or CERN_TRANSIT date + the measured onward leg)
+    and sheet batches not allocated yet. None if the sheet or the optimizer can't be loaded."""
+    try:
+        sys.path.insert(0, str(ROOT / "studies" / "capacity_planning"))
+        import optimize_bm_distribution as obd
+        # the optimizer plans thick quads only; the report shows thin (L1) shipments too, on the USA line where
+        # thin and thick are built
+        obd.SHARED_THIN = {"PIXEL_MODULE_USA"}
+        batches, _ = obd.parse_batches(obd.fetch_tab("batches"))
+        held = batches["notes"].str.contains(obd.HELD_NOTE, case=False)
+        batches.loc[held, "date"] = batches.loc[held, "date"].clip(lower=pd.Timestamp(obd.HELD_UNTIL))
+        _, bms, today = obd.load_components()
+        obd.credit_transit(batches, bms)
+        leg = obd.transit_leg_table(bms)
+        lag = obd.lag_table(obd.measure_lags(batches, bms))
+        _, pend = obd.pending_arrivals(batches, bms, lag, today, 400, skip=set(), leg=leg)
+        new = batches[~batches["assigned"] & (batches["date"] >= today - pd.Timedelta(days=30))]
+        ship = {(r["vendor"], r["batch"]): r["date"] for _, r in batches.iterrows()}
+        pend["ship"] = [ship.get((v, b)) for v, b in zip(pend["vendor"], pend["batch"])]
+        return dict(pending=pend, unallocated=new, label=obd.LABEL, today=today,
+                    sheet_date=pd.Timestamp((obd.CACHE_DIR / "batches.csv").stat().st_mtime, unit="s").date())
+    except Exception as e:  # the report still works without it
+        print(f"  BM shipments not available: {e}")
+        return None
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--cluster", required=True,
@@ -804,8 +965,10 @@ def main() -> None:
             sys.exit(f"unknown cluster {args.cluster!r}; choose from {', '.join(SHORT.values())} or all")
         clusters = [c]
     d, allq, ref = load()
+    supply = bm_supply()
     for c in clusters:
         r = ClusterReport(c, d, allq, ref, args.days)
+        r.supply = supply
         print("Saved:", r.write())
 
 
