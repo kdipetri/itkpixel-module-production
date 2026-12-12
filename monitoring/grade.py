@@ -6,6 +6,7 @@ with the same settings as module-grading/run.py (failure analysis on, analysis_c
 
     python3 monitoring/grade.py                 # working tree of ../module-grading -> data/graded.parquet
     python3 monitoring/grade.py --ref v1.0.0    # a tag/commit of module-grading   -> data/graded_v1.0.0.parquet
+    python3 monitoring/grade.py --input X.parquet -o Y.parquet   # another export (e.g. a what-if copy)
 
 --ref grades with the code AND config (examples/grading_rules.json, criteria/) from that git
 ref, extracted to a temporary directory, so the result does not depend on what is checked out.
@@ -135,24 +136,24 @@ def attach_to_full(graded_path: Path, full_path: Path, output: Path) -> None:
     pq.write_table(out, output)
 
 
-def grade(tree: Path, output: Path, full: bool = False) -> None:
+def grade(tree: Path, output: Path, full: bool = False, input_path: Path = INPUT) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
     tmp_out = output.with_suffix(".parquet.tmp")
     t0 = time.time()
     if full:
-        print(f"Grading {INPUT.name} (all columns) with {tree} -> {output}", flush=True)
-        subprocess.run([sys.executable, "-c", RUNNER, str(INPUT), str(tmp_out)], cwd=tree, check=True)
+        print(f"Grading {input_path.name} (all columns) with {tree} -> {output}", flush=True)
+        subprocess.run([sys.executable, "-c", RUNNER, str(input_path), str(tmp_out)], cwd=tree, check=True)
     else:
-        schema = pq.read_schema(INPUT)
+        schema = pq.read_schema(input_path)
         cols = grading_columns(tree, schema.names)
-        print(f"Grading {INPUT.name} with {tree} -> {output}\n"
+        print(f"Grading {input_path.name} with {tree} -> {output}\n"
               f"  pruned input: {len(cols):,} of {len(schema.names):,} columns", flush=True)
         with tempfile.TemporaryDirectory(prefix="grade-", dir=output.parent) as tmp:
             pruned, graded = Path(tmp) / "input.parquet", Path(tmp) / "graded.parquet"
-            pq.write_table(pq.read_table(INPUT, columns=cols), pruned)  # keeps the export's metadata
+            pq.write_table(pq.read_table(input_path, columns=cols), pruned)  # keeps the export's metadata
             subprocess.run([sys.executable, "-c", RUNNER, str(pruned), str(graded)], cwd=tree, check=True)
             print(f"  graded in {time.time() - t0:.0f} s; attaching to the full export ...", flush=True)
-            attach_to_full(graded, INPUT, tmp_out)
+            attach_to_full(graded, input_path, tmp_out)
     tmp_out.replace(output)  # only replace the old file once grading succeeded
     print(f"  done in {time.time() - t0:.0f} s: {output}", flush=True)
 
@@ -164,16 +165,17 @@ def main() -> None:
     ap.add_argument("-o", "--output", type=Path, default=None,
                     help="output parquet (default: data/graded.parquet, or data/graded_<ref>.parquet with --ref)")
     ap.add_argument("--full", action="store_true", help="grade the full export (no column pruning; slow)")
+    ap.add_argument("--input", type=Path, default=INPUT, help=f"export to grade (default: {INPUT})")
     args = ap.parse_args()
 
-    if not INPUT.exists():
-        sys.exit(f"Missing {INPUT} - run `make data` first.")
+    if not args.input.exists():
+        sys.exit(f"Missing {args.input} - run `make data` first.")
     mg = args.module_grading.resolve()
     if not (mg / "src" / "module_grading").is_dir():
         sys.exit(f"module-grading checkout not found at {mg} (set --module-grading or $MODULE_GRADING_DIR)")
 
     if args.ref is None:
-        grade(mg, args.output or DATA / "graded.parquet", full=args.full)
+        grade(mg, args.output or DATA / "graded.parquet", full=args.full, input_path=args.input)
         return
 
     output = args.output or DATA / f"graded_{args.ref}.parquet"
@@ -187,7 +189,7 @@ def main() -> None:
         version_file = tree / "src" / "module_grading" / "_version.py"
         if not version_file.exists():
             version_file.write_text(f'version = "{args.ref}"\n')
-        grade(tree, output, full=args.full)
+        grade(tree, output, full=args.full, input_path=args.input)
 
 
 if __name__ == "__main__":
