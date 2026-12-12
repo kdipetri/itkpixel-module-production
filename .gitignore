@@ -41,3 +41,6 @@ cache/
 .webcache/
 output/
 metadata/sheet_cache/
+
+# daily_update.sh logs
+logs/

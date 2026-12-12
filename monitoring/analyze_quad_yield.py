@@ -19,12 +19,11 @@ Plots:
     Denominator: modules that reached FC or beyond (FC + Unhappy + Graveyard).
 
   web/plots/site_yield_<CLUSTER>.png
-    Same grouped-bar yield plot, but per site within a cluster. Site = the
-    institution that performed FINAL_COLD testing, not the assembly site.
-    Modules that never reached FINAL_COLD (mostly Unhappy/Graveyard) are
-    attributed to the site holding them (per shipment history) at the moment
-    they were moved to Unhappy/Graveyard, falling back further to the
-    assembly site if they never shipped anywhere before failing.
+    Same grouped-bar yield plot, but per site within a cluster. Site = where
+    the module's QC outcome was decided: the site of its first Final Cold
+    (retests at a later site don't count), else the site holding it when it
+    was moved to Unhappy/Graveyard; never a parylene / loading / transit site
+    (metadata/service_sites.json). See the comment above SITE_COL.
 
   web/plots/failure_categories_exclusive_<CLUSTER>.png / _all_clusters.png
     Horizontal bar chart of the exclusive failure-category breakdown (same
@@ -82,7 +81,7 @@ from itkprod.grading import (
     short_batch_label,
     vendor,
 )
-from itkprod.paths import PLOTS
+from itkprod.paths import METADATA, PLOTS
 
 
 # Failure analysis is measured against GRADING.GRADE.loadable. A module "fails"
@@ -235,22 +234,34 @@ GRADE_DEFS: list[tuple[str, str, str]] = [
 
 CLUSTER_COL = "MODULE.cluster_code"
 
-# Site = institution that performed FINAL_COLD testing, not the assembly site.
-# Resolved in three tiers, each falling back to the previous when unavailable:
-#   1. FC_SITE_COL — the institution that ran the FINAL_COLD E_SUMMARY test.
-#      Covers modules that actually reached FC (the large majority).
-#   2. Shipment history (MODULE.locations) — for modules that never reached FC
-#      (mostly Unhappy/Graveyard), the institution holding the module at the
-#      time of the Unhappy/Graveyard stage transition, i.e. the site physically
-#      in possession of the module when it was failed. Deliberately NOT
-#      MODULE.currentLocation_code, which can drift after the failure was
-#      recorded (module shipped elsewhere post-mortem) and would misattribute
-#      the call to whoever holds it today.
-#   3. Assembly site (MODULE.institution_code) — for modules with no shipment
-#      history before failing, meaning they never left their assembly site.
+# Site = the institution where the module's QC outcome was decided, not the assembly site.
+#   1. Reached Final Cold: the institution of the FINAL_COLD E_SUMMARY. The export keeps only the
+#      *latest* E_SUMMARY, so a retest at a later site (e.g. UK modules retested at the RAL loading
+#      site, Japan modules retested in Italy after software updates) would take the module away from
+#      the site that did its Final Cold. If the module only arrived at the E_SUMMARY site after its
+#      first FINAL_COLD sign-off, the site is instead where it was at that first sign-off.
+#   2. Never reached Final Cold (mostly Unhappy/Graveyard): where the shipment history
+#      (MODULE.locations) puts it at its first move to Unhappy/Graveyard. Deliberately NOT
+#      MODULE.currentLocation_code, which drifts when failed modules are shipped on.
+#   Both look-ups allow LOCATION_GRACE: sites often register a module's arrival minutes to hours
+#   after bulk-signing its stages (e.g. a France module failed at LPNHE was registered back from
+#   APS 7 min after the GRAVEYARD sign-off).
+#   3. Service sites (metadata/service_sites.json: parylene, loading, transit) are never credited:
+#      the module goes to the last other site it was at before arriving there.
+#   4. Fallback: assembly site (MODULE.institution_code) — no shipment history before that time.
 ASSEMBLY_COL = "MODULE.institution_code"
 FC_SITE_COL  = "MODULE.MODULE/FINAL_COLD.E_SUMMARY.institution_code"
 SITE_COL     = "_site"
+LOCATION_GRACE = pd.Timedelta(days=1)
+
+
+def _load_service_sites() -> dict[str, set[str]]:
+    """{cluster code or 'all': set of service-site codes} from metadata/service_sites.json."""
+    raw = json.loads((METADATA / "service_sites.json").read_text())
+    return {k: set(v) for k, v in raw.items() if not k.startswith("_")}
+
+
+SERVICE_SITES = _load_service_sites()
 
 # A few institution/location codes read awkwardly as raw plot/table labels.
 INSTITUTION_LABEL_OVERRIDES: dict[str, str] = {
@@ -372,19 +383,58 @@ def _stage_transition_date(stages, target_codes: frozenset[str]) -> pd.Timestamp
     return pd.NaT
 
 
-def _location_at(locations, cutoff: pd.Timestamp) -> str | None:
-    """Institution from the shipment history (MODULE.locations) at or before `cutoff`."""
-    if locations is None or pd.isna(cutoff):
-        return None
-    best_dt, best_inst = None, None
+def _location_entries(locations) -> list[tuple[pd.Timestamp, str]]:
+    """Shipment history as a time-sorted list of (arrival datetime, institution)."""
+    if locations is None:
+        return []
+    out = []
     try:
         for loc in locations:
-            dt = pd.to_datetime(loc["dateTime"], utc=True)
-            if dt <= cutoff and (best_dt is None or dt > best_dt):
-                best_dt, best_inst = dt, loc.get("institution")
+            if loc.get("institution"):
+                out.append((pd.to_datetime(loc["dateTime"], utc=True), loc["institution"]))
     except Exception:
+        return []
+    return sorted(out)
+
+
+def _location_at(locations, cutoff: pd.Timestamp) -> str | None:
+    """Institution from the shipment history (MODULE.locations) at or before `cutoff`."""
+    if pd.isna(cutoff):
         return None
-    return best_inst
+    before = [inst for dt, inst in _location_entries(locations) if dt <= cutoff]
+    return before[-1] if before else None
+
+
+def _resolve_site(fc_site, assembly, cluster, stages, locations) -> str | None:
+    """Yield site for one module; see the rules above SITE_COL."""
+    service = SERVICE_SITES.get("all", set()) | SERVICE_SITES.get(cluster, set())
+    entries = _location_entries(locations)
+    first_fc = _stage_transition_date(stages, frozenset({"MODULE/FINAL_COLD"}))
+
+    def located_at(t):
+        """(site, arrival time) at time t (+ grace), assembly site if no shipment before t."""
+        before = [(dt, inst) for dt, inst in entries if dt <= t + LOCATION_GRACE]
+        return (before[-1][1], before[-1][0]) if before else (assembly, None)
+
+    if isinstance(fc_site, str) and fc_site:
+        site, since = fc_site, None
+        arrivals = [dt for dt, inst in entries if inst == fc_site]
+        if pd.notna(first_fc) and arrivals and arrivals[0] > first_fc + LOCATION_GRACE:
+            site, since = located_at(first_fc)              # latest E_SUMMARY is a retest
+        elif arrivals:
+            since = arrivals[0]
+    else:
+        ug_dt = _stage_transition_date(stages, UG_STAGES)
+        if pd.isna(ug_dt):
+            return assembly
+        site, since = located_at(ug_dt)
+
+    if site in service:
+        # last non-service site before the module first went to this service site
+        cutoff = since if since is not None else next((dt for dt, inst in entries if inst == site), None)
+        prior = [inst for dt, inst in entries if (cutoff is None or dt < cutoff) and inst not in service]
+        site = prior[-1] if prior else assembly
+    return site
 
 
 def prepare_cluster_yield_data(
@@ -408,16 +458,11 @@ def prepare_cluster_yield_data(
     quads["_graveyard"] = quads["MODULE.currentStage_code"] == "MODULE/GRAVEYARD"
     quads["_stuck"]     = quads[STUCK_COL]
 
-    ug_dt = quads["MODULE.stages"].apply(lambda s: _stage_transition_date(s, UG_STAGES))
-    site_at_failure = pd.Series(
-        [_location_at(loc, dt) for loc, dt in zip(quads["MODULE.locations"], ug_dt)],
-        index=quads.index,
-    )
-    quads[SITE_COL] = (
-        quads[FC_SITE_COL]
-        .fillna(site_at_failure)
-        .fillna(quads[ASSEMBLY_COL])
-    )
+    quads[SITE_COL] = [
+        _resolve_site(fc, asm, cl, st, loc)
+        for fc, asm, cl, st, loc in zip(quads[FC_SITE_COL], quads[ASSEMBLY_COL], quads[CLUSTER_COL],
+                                        quads["MODULE.stages"], quads["MODULE.locations"])
+    ]
 
     clusters = sorted(raw_targets.keys(), key=lambda k: raw_targets[k], reverse=True)
     labels   = [SHORT.get(c, c) for c in clusters]

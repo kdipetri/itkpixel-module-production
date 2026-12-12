@@ -1,11 +1,11 @@
 ---
 name: project-japan-cern-graveyard
-description: "Old Japan-CERN modules (~166) bulk-GRAVEYARDed Oct 2026 (cell isolation, fixed); 600 new shipped per CERN/Jp tab (40 Dec 2026, then 70/mo); CERN finishes own production first"
+description: "Old Japan-CERN modules (~166) bulk-GRAVEYARDed Oct 2026 (cell isolation, fixed); 600 new shipped per CERN/Jp tab (40 Dec 2026, then 70/mo); CERN finishes own production first (60/month, done by Feb 2027)"
 metadata:
   node_type: memory
   type: project
   originSessionId: 57a7f00d-bb67-429e-91dc-739ed1b6e31e
-  modified: 2026-11-17T11:37:17.029Z
+  modified: 2026-12-07T00:00:00.000Z
 ---
 
 User confirmed (2026-11-10): all earlier Japan-CERN modules were set to GRAVEYARD on 6-7 Oct 2026 for a cell isolation issue, which has since been fixed.
@@ -21,6 +21,6 @@ New plan (user, 2026-11-10): Japan sends CERN 600 new modules, spread out per th
 - In simulate_production.py, the `japan_cern` divert uses `schedule` (monthly quotas spread over each month's days), with total 600. The old modules don't count against it.
 - Once Japan meets its own deliver target, HR modules are reserved for CERN and held until the schedule allows. CERN priority has no end date.
 - Don't treat the Oct 2026 failures as a recurring yield loss.
-- User (2026-11-17): CERN aims to assemble its own ~600 modules at 64/month, finishing well before Jul 2027, because from then it has to test the 600 Japan-assembled modules. In optimize_bm_distribution.py this is PACE_PM = {CERN: 64}, which replaces the even spread to July.
+- User (2026-11-17): CERN aims to assemble its own ~600 modules at 64/month, finishing well before Jul 2027, because from then it has to test the 600 Japan-assembled modules. Updated (user, 2026-12-07): CERN wants to assemble 60/month and complete its own production by February 2027. optimize_bm_distribution.py still has PACE_PM = {CERN: 64} (a version with 60 plus PRIORITY = [CERN], CERN's shortfall minimised first, was written on the AF checkout but not merged with upstream on 2026-12-12).
 
 Related: [[feedback-sim-capacity]].

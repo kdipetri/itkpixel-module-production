@@ -13,8 +13,8 @@ the date they were written: check that named files, functions and columns still 
 - [Electrical test timestamps](project_etest_timestamps.md) — E_SUMMARY/IV MEASUREMENT_DATE fields; YARR scans UTC vs config tests local time at Japan/USA/Germany/UK
 - [Sign-offs vs records](project_signoff_vs_records.md) — stage sign-offs often bulk-entered (parylene lags weeks); time steps from test/process records; capacities grew 2025-26
 - [Sim capacity feedback](feedback_sim_capacity.md) — credit peak (best 30 d) for supply-starved sites; final-QC capped at 1.2x peak30 (bulk sign-offs); load 110%; site facts override; plot conventions
-- [Japan-CERN plan](project_japan_cern_graveyard.md) — Oct 2026 bulk GRAVEYARD (cell isolation, fixed); 600 new per CERN/Jp tab (40 Dec, 70/mo); CERN own production first
-- [US assembly pace](project_us_assembly_pace.md) — USA ~80/month thick from Jan 2027; thin batch 23 done before holidays; Oklahoma flex QC up to 100/month on demand
+- [Japan-CERN plan](project_japan_cern_graveyard.md) — Oct 2026 bulk GRAVEYARD (cell isolation, fixed); 600 new per CERN/Jp tab (40 Dec, 70/mo); CERN own production first (60/mo, done by Feb 2027)
+- [US assembly pace](project_us_assembly_pace.md) — USA ~100/month thick from Jan 2027; thin batch 23 done before holidays; Oklahoma flex QC up to 100/month on demand
 - [Flex supply](project_os_flex_supply.md) — OS 11,900 ordered / 9,441 to assemble; IS 500 / 370, N12b/N13/N13b bare not in DB; sheet 'Good' = assembled; flex plot style
 - [Flex QC outcomes](project_flex_qc_outcomes.md) — Unhappy then cleared = Ready; flags are strings/sparse; yield 76%; the 3 visual tests are one check filed in different slots per site (merged in plots); Oklahoma slow, HV/LV-driven
 - [GL parylene sign-offs](project_gl_parylene_signoffs.md) — since Sep 2026 GL signs off only PARYLENE_COATING (no masking/unmasking); reports show GL parylene = 0
@@ -47,3 +47,5 @@ the date they were written: check that named files, functions and columns still 
 - [Japan/CERN tier analysis Oct 2026](japan-cern-tier-analysis-oct2026.md) — CERN no-green cause, Japan 18-Jun bulk move, AR trim failures, PCB visual grades
 - [IV no-test codes](iv-no-test-codes.md) — export IV codes 0/2 = no test, graded as IV failure; only 48 of 816 'IV' modules really failed IV
 - [Cluster report decisions](feedback_cluster_report.md) — time to completion = first Final Cold (later FCs = recoveries); electrical yield = BM batch, removals = site; report flow
+- [Yield site attribution](yield-site-attribution.md) — site = first Final Cold site, never loading/parylene/transit (metadata/service_sites.json); RAL/APS/SLAC/INFN-for-Japan were retests
+- [AF login node limits](af-login-node-limits.md) — 16 GB / 4 CPU per user on AF login nodes: grade sequentially (~30 min each); LCG_109 + venv; keytab for /eos

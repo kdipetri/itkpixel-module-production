@@ -2,7 +2,8 @@
 #
 #   make website    plots + inventory + yield plots into web/   (uses existing data/)
 #   make all        data -> grade-all (both gradings in parallel) -> website
-#   make publish    sync web/ to the CERN EOS website (needs `kinit kdipetri@CERN.CH`)
+#   make publish    sync web/ to the CERN EOS website (direct copy if /eos/user is mounted,
+#                   else rsync over ssh to lxplus: needs `kinit kdipetri@CERN.CH`)
 #
 # Studies are run individually, e.g.  python3 studies/yield/plot_problem_backlog.py
 # (outputs go to output/<study>/).
@@ -14,10 +15,12 @@ export MPLBACKEND := Agg
 
 M := monitoring
 
-.PHONY: help all data grade grade-v100 grade-all pcb-data website plots inventory yield publish clean-web
+.PHONY: help all data data-eos data-web grade grade-v100 grade-all pcb-data website plots inventory yield publish clean-web
 
 help:
-	@echo "make data        download parquet exports to data/ (needs CERN SSO login in Chrome)"
+	@echo "make data        data-eos if /eos is mounted, else data-web"
+	@echo "make data-eos    copy the latest parquet export from EOS to data/ (lxplus / UChicago AF)"
+	@echo "make data-web    download parquet exports to data/ (needs CERN SSO login in Chrome)"
 	@echo "make grade       grade modules with ../module-grading -> data/graded.parquet"
 	@echo "make grade-v100  grade with module-grading v1.0.0 -> data/graded_v1.0.0.parquet"
 	@echo "make grade-all   grade + grade-v100 in parallel (~8 min, ~1 GB each)"
@@ -32,7 +35,14 @@ help:
 all: data grade-all website
 
 # ── inputs ───────────────────────────────────────────────────────────────────
-data:
+EOS_EXPORT := /eos/atlas/atlascerngroupdisk/det-itk/general/pixels/modules_reporting/parquets_archive/latest_preproc
+
+data: $(if $(wildcard $(EOS_EXPORT)/index.html),data-eos,data-web)
+
+data-eos:
+	$(PYTHON) $(M)/copy_parquets_eos.py
+
+data-web:
 	$(PYTHON) $(M)/download_parquets.py
 
 grade:

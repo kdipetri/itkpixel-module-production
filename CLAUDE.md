@@ -30,10 +30,12 @@ The yield scripts came from the former `../grading_scripts/` directory (merged 2
 ## Workflow (Makefile)
 
 ```bash
-make data         # monitoring/download_parquets.py -> data/*.parquet (CERN SSO cookies from Chrome)
+make data         # data-eos if /eos is mounted, else data-web
+make data-eos     # monitoring/copy_parquets_eos.py: copy latest export from EOS (.../modules_reporting/parquets_archive/latest_preproc) -> data/*.parquet
+make data-web     # monitoring/download_parquets.py -> data/*.parquet (CERN SSO cookies from Chrome)
 make grade        # monitoring/grade.py -> data/graded.parquet, using ../module-grading working tree (~8 min)
 make grade-v100   # monitoring/grade.py --ref v1.0.0 -> data/graded_v1.0.0.parquet (code + config from that tag)
-make grade-all    # grade + grade-v100 in parallel (~8 min total, ~1 GB each); used by make all
+make grade-all    # grade + grade-v100 in parallel (~8 min total on a laptop; ~33 min and ~15 GB peak on the AF login node); used by make all
 make pcb-data     # optional: monitoring/preprocess_pcb.py -> cache/pcb_data.json (ITk PDB via itkdb), read by analysis_pcb --pdb-cache
 make plots        # moduleProductionPlots, plot_triplet_cumulative, plot_flex_status, analysis_pcb, plot_flex_yield, plot_flex_time -> web/plots/
 make inventory    # make_inventory -> web/index.html tables + web/inventory/*.csv
@@ -41,7 +43,9 @@ make yield        # analyze_quad_yield, plot_completed_module_breakdowns, plot_y
                   # plot_problem_backlog, plot_time_to_completion, plot_quad_cluster_progress -> web/plots/;
                   # plot_triplet_monitoring -> web/plots/triplets/
 make website      # plots + inventory + yield (~3 min)
-make publish      # web/publish.sh: rsync web/{index.html,plots,inventory} to EOS
+# monitoring/daily_update.sh: cron job (login03, 02:00; crontabs are per login node) = data-eos -> grade-all (sequential retry if OOM-killed) -> website -> publish
+#   only when latest_preproc changed (--force to rerun); kinit from ~/.keytab/kdipetri.keytab; logs/daily_<date>.log; failure mail to $MAILTO
+make publish      # web/publish.sh: rsync web/{index.html,plots,inventory} to EOS (direct if /eos/user is mounted, else ssh to lxplus)
 ```
 
 `grade.py` uses the same settings as `module-grading/run.py`: failure analysis on, `examples/analysis_columns.json`.
@@ -159,6 +163,7 @@ Yield-analysis rules (all in `grading.load_modules`, inherited by every `load_qu
 - Cumulative yield ("month of sign-off", `plot_yield_evolution.prepare_denom`): date = Final Cold E_SUMMARY date for completed modules (backups: latest `MODULE/FINAL_COLD` sign-off, then latest `MODULE/COMPLETE`; ~5 modules stay undated), the latest move into Unhappy/Graveyard (incl. `LLS/…`) for those, and for stuck modules the date they became stuck, max(INIT + 165 d, last stage change + 90 d).
 - Loaded stages (`OB_LOADED_MODULE_CELL/*`, `LLS/*`) are normalized to `MODULE/LOADED` (completed).
 - Tiers: green ⊂ loadable ⊂ loadable with no non-electrical requirements.
+- Per-site yield (`analyze_quad_yield._resolve_site`): the site of the module's first Final Cold (the export's E_SUMMARY is the latest, often a retest at the loading site), else where it was at its first Unhappy/Graveyard (1-day grace for late arrival registration). Never a site from `metadata/service_sites.json` (parylene / loading / transit, plus per-cluster entries such as the INFN sites and CERN for Japan).
 - Scripts that read the parquet directly (`monitoring/plot_quad_cluster_progress`, `crosscheck_*`, `compare_warm_cold_stages`) do not get the stuck flag.
 
 **`optimize_bm_distribution.py`**: recommends how to split upcoming quad BM batches (default Advafab 24 + 25) between clusters.

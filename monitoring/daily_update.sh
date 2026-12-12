@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+# Daily pipeline: EOS parquet export -> grading -> website -> publish.
+#
+#   monitoring/daily_update.sh            run if a new export is on EOS, else exit quietly
+#   monitoring/daily_update.sh --force    run even if this export was already processed
+#   monitoring/daily_update.sh --no-publish   build everything but do not sync to EOS
+#
+# Meant for cron on the UChicago AF login node (/eos mounted, CERN Kerberos via keytab):
+#   MAILTO=you@example.org
+#   0 2 * * * $HOME/itkPixelModules/itkpixel-module-production/monitoring/daily_update.sh
+#
+# Settings (environment variables, all optional):
+#   MAILTO      address for failure mails (unset = no mail, log only)
+#   KEYTAB      keytab for kinit          (default ~/.keytab/kdipetri.keytab)
+#   PRINCIPAL   Kerberos principal        (default kdipetri@CERN.CH)
+#   LCG_VIEW    LCG view setup script, VENV  python venv on top of it
+#
+# Logs: logs/daily_<date>.log (kept 30 days). State: logs/.last_export = last processed export.
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+LCG_VIEW="${LCG_VIEW:-/cvmfs/sft.cern.ch/lcg/views/LCG_109/x86_64-el9-gcc14-opt/setup.sh}"
+VENV="${VENV:-$HOME/venvs/itkprod-lcg109}"
+KEYTAB="${KEYTAB:-$HOME/.keytab/kdipetri.keytab}"
+PRINCIPAL="${PRINCIPAL:-kdipetri@CERN.CH}"
+MAILTO="${MAILTO:-}"
+EOS_EXPORT=/eos/atlas/atlascerngroupdisk/det-itk/general/pixels/modules_reporting/parquets_archive/latest_preproc
+SITE_URL=https://cern.ch/kdipetri/moduleProduction
+
+FORCE=0; PUBLISH=1
+for arg in "$@"; do
+    case "$arg" in
+        --force) FORCE=1 ;;
+        --no-publish) PUBLISH=0 ;;
+        -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
+        *) echo "unknown option: $arg" >&2; exit 2 ;;
+    esac
+done
+
+LOGDIR="$REPO/logs"
+mkdir -p "$LOGDIR"
+LOG="$LOGDIR/daily_$(date +%F).log"
+STATE="$LOGDIR/.last_export"
+
+# One run at a time (a slow grading must not overlap the next day's cron).
+exec 9>"$LOGDIR/.lock"
+if ! flock -n 9; then
+    echo "$(date '+%F %T') another daily_update.sh is running; exiting" >>"$LOG"
+    exit 0
+fi
+
+exec >>"$LOG" 2>&1
+STEP="setup"
+
+notify_failure() {
+    local rc=$?
+    [[ $rc -eq 0 ]] && return
+    echo "$(date '+%F %T') FAILED in step '$STEP' (exit $rc)"
+    if [[ -n "$MAILTO" ]] && command -v sendmail >/dev/null; then
+        {
+            echo "To: $MAILTO"
+            echo "Subject: [itkpixel] daily update FAILED at '$STEP' ($(hostname -s), $(date +%F))"
+            echo
+            echo "Log: $LOG"
+            echo "Re-run by hand: $REPO/monitoring/daily_update.sh --force"
+            echo
+            echo "---- last 60 log lines ----"
+            tail -n 60 "$LOG"
+        } | sendmail -t
+    fi
+}
+trap notify_failure EXIT
+set -eo pipefail
+
+echo "================ $(date '+%F %T') daily update on $(hostname -s) ================"
+
+# ── Kerberos (needed for /eos reads and writes) ────────────────────────────────
+STEP="kerberos"
+export KRB5CCNAME="${KRB5CCNAME:-FILE:$HOME/krb5cc_$(id -u)}"
+if [[ -r "$KEYTAB" ]]; then
+    kinit -kt "$KEYTAB" "$PRINCIPAL"
+elif ! klist -s; then
+    echo "No keytab at $KEYTAB and no valid ticket in $KRB5CCNAME"
+    exit 1
+else
+    echo "No keytab at $KEYTAB; using the existing ticket (it will expire)"
+fi
+klist | sed -n '1,2p'
+
+# ── New export? ────────────────────────────────────────────────────────────────
+STEP="check export"
+EXPORT="$(readlink -f "$EOS_EXPORT")"
+[[ -f "$EXPORT/index.html" ]] || { echo "export not readable: $EOS_EXPORT"; exit 1; }
+echo "Latest export: $EXPORT"
+if [[ $FORCE -eq 0 && -f "$STATE" && "$(cat "$STATE")" == "$EXPORT" ]]; then
+    echo "Already processed; nothing to do (use --force to rebuild)."
+    trap - EXIT
+    exit 0
+fi
+
+# ── Python environment ─────────────────────────────────────────────────────────
+STEP="environment"
+set +eu   # the LCG setup script is not clean under -e / -u
+# shellcheck disable=SC1090
+source "$LCG_VIEW"
+# shellcheck disable=SC1091
+source "$VENV/bin/activate"
+set -e
+export PYTHON=python3
+
+cd "$REPO"
+run() {   # run <step name> <command...>
+    STEP="$1"; shift
+    echo; echo "---- $(date '+%T') $STEP: $* ----"
+    local t0=$SECONDS
+    "$@"
+    echo "---- $STEP done in $(( (SECONDS - t0) / 60 )) min $(( (SECONDS - t0) % 60 )) s ----"
+}
+
+run "data"      make data-eos
+# Both gradings in parallel (~33 min instead of ~63). AF login nodes cap each user at 16 GB / 4 CPUs
+# (user-<uid>.slice); with grade.py's isolated prune/attach steps the pair peaks at ~15 GB (2026-12-07).
+# If one is OOM-killed anyway (e.g. something else big running), redo the missing one(s) on their own.
+stamp="$LOGDIR/.grade_start"; touch "$stamp"
+if ! run "grade-all" make -k grade-all; then
+    echo "parallel grading failed; redoing the missing gradings one at a time"
+    for target in grade:data/graded.parquet grade-v100:data/graded_v1.0.0.parquet; do
+        [[ "$REPO/${target#*:}" -nt "$stamp" ]] || run "${target%%:*} (retry)" make "${target%%:*}"
+    done
+fi
+run "website"   make website
+if [[ $PUBLISH -eq 1 ]]; then
+    run "publish" make publish
+fi
+
+echo "$EXPORT" >"$STATE"
+find "$LOGDIR" -name 'daily_*.log' -mtime +30 -delete
+echo; echo "$(date '+%F %T') OK$([[ $PUBLISH -eq 1 ]] && echo " - published to $SITE_URL")"
