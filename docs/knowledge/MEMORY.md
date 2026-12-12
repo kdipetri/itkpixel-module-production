@@ -17,6 +17,10 @@ the date they were written: check that named files, functions and columns still 
 - [US assembly pace](project_us_assembly_pace.md) — USA ~80/month thick from Jan 2027; thin batch 23 done before holidays; Oklahoma flex QC up to 100/month on demand
 - [Flex supply](project_os_flex_supply.md) — OS 11,900 ordered / 9,441 to assemble; IS 500 / 370, N12b/N13/N13b bare not in DB; sheet 'Good' = assembled; flex plot style
 - [Flex QC outcomes](project_flex_qc_outcomes.md) — Unhappy then cleared = Ready; flags are strings/sparse; yield 76%; the 3 visual tests are one check filed in different slots per site (merged in plots); Oklahoma slow, HV/LV-driven
+- [GL parylene sign-offs](project_gl_parylene_signoffs.md) — since Sep 2026 GL signs off only PARYLENE_COATING (no masking/unmasking); reports show GL parylene = 0
+- [Final Warm tests](project_final_warm_tests.md) — FW test order (IV → config tests → MHT → tuning → PFA), per-test durations; HR/OX/LIV already run a reduced FW (tuning + PFA); OVP/USP never run; FC20 > 10 cold-leak trigger replaces FW IV except HR
+- [IW tune holds](project_iw_tune_holds.md) — IW tune at FW within ~±35 e at same and different sites; exceptions: IW tunes from YARR v1.5.2 (−117 e) and Bonn→Göttingen before Oct 2026 (−90 e)
+- [Micron150 low noise](project_micron150_low_noise.md) — Advafab Micron150 BM batches #10/17/21/22 read ~42 e noise (others ~95–105 e) at all stages; fewer failed fits, higher yield; cause not established
 
 ## Yield / grading (merged from grading_scripts, 2026-11-29)
 - [Data model](data-model.md) — Key data concepts: parquet input, grade columns, stages, clusters, vendors
