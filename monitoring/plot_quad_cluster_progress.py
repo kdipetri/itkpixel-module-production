@@ -76,7 +76,9 @@ def _has_stage(stages, code: str) -> bool:
 def main() -> None:
     raw_targets = load_module_targets("build")
 
-    df = pd.read_parquet(PARQUET)
+    # Only the columns used here: the full graded export (~45k columns) no longer fits in 16 GB (2026-12-13).
+    df = pd.read_parquet(PARQUET, columns=["GRADING.MODULE.module_type", "MODULE.currentStage_code",
+                                           "MODULE.stages", "MODULE.cluster_code", "MODULE.locations"])
     df = apply_cern_japan_cluster(df)
     df = normalize_stage_codes(df)
     is_quad = df["GRADING.MODULE.module_type"].str.contains("quad", na=False)
