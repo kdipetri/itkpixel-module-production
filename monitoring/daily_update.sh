@@ -7,9 +7,9 @@
 #
 # Meant for cron on the UChicago AF login node (/eos mounted, CERN Kerberos via keytab):
 #   MAILTO=you@example.org
-#   0 2,9 * * * $HOME/itkPixelModules/itkpixel-module-production/monitoring/daily_update.sh
-# The 09:00 run picks up the weekly full export (finishes ~07:00 Sunday); on other days it finds the
-# export already processed and exits at once.
+#   0 2 * * * $HOME/itkPixelModules/itkpixel-module-production/monitoring/daily_update.sh   (login03)
+#   0 9 * * 0 $HOME/itkPixelModules/itkpixel-module-production/monitoring/daily_update.sh   (login02)
+# The Sunday 09:00 run picks up the weekly full export, which finishes ~07:00 Sunday (too late for 02:00).
 #
 # Settings (environment variables, all optional):
 #   MAILTO      address for failure mails (unset = no mail, log only)

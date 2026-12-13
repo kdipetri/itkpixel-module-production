@@ -43,7 +43,7 @@ make yield        # analyze_quad_yield, plot_completed_module_breakdowns, plot_y
                   # plot_problem_backlog, plot_time_to_completion, plot_quad_cluster_progress -> web/plots/;
                   # plot_triplet_monitoring -> web/plots/triplets/
 make website      # plots + inventory + yield (~3 min)
-# monitoring/daily_update.sh: cron job (login03, 02:00 + 09:00 for the Sunday full export; crontabs are per login node) = data-eos -> grade -> grade-v100 (sequential: the parallel pair hits the 16 GB AF limit) -> website -> publish
+# monitoring/daily_update.sh: cron job (login03 daily 02:00 + login02 Sunday 09:00 for the full export; crontabs are per login node) = data-eos -> grade -> grade-v100 (sequential: the parallel pair hits the 16 GB AF limit) -> website -> publish
 #   only when latest_preproc changed and is complete (index.html; else skip quietly, e.g. the Sunday full export) (--force to rerun); kinit from ~/.keytab/kdipetri.keytab; logs/daily_<date>.log; failure mail to $MAILTO
 make publish      # web/publish.sh: rsync web/{index.html,plots,inventory} to EOS (direct if /eos/user is mounted, else ssh to lxplus)
 ```

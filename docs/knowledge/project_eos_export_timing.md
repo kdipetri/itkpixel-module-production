@@ -14,5 +14,5 @@ complete. From the Oct-Dec 2026 history:
 
 **Why:** the 02:00 cron on 2026-12-13 hit the unfinished Sunday export and failed.
 **How to apply:** `monitoring/daily_update.sh` skips (exit 0, no mail) when `index.html` is missing, and the
-cron also runs at 09:00 (`0 2,9 * * *`) so the Sunday full export is processed Sunday morning; on other
-days the 09:00 run sees the export already processed (`logs/.last_export`) and exits at once.
+Sunday full export is processed by a second cron entry `0 9 * * 0` on **login02** (the daily 02:00
+one is on login03; crontabs are per login node). `logs/.last_export` on the shared home stops reruns.
