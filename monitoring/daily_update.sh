@@ -19,6 +19,9 @@
 #
 # Logs: logs/daily_<date>.log (kept 30 days). State: logs/.last_export = last processed export.
 
+# The whole script is one { ... } block: bash parses it fully before running, so editing this file
+# while a run is in progress cannot break that run (it did on 2026-12-13).
+{
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LCG_VIEW="${LCG_VIEW:-/cvmfs/sft.cern.ch/lcg/views/LCG_109/x86_64-el9-gcc14-opt/setup.sh}"
 VENV="${VENV:-$HOME/venvs/itkprod-lcg109}"
@@ -140,3 +143,5 @@ fi
 echo "$EXPORT" >"$STATE"
 find "$LOGDIR" -name 'daily_*.log' -mtime +30 -delete
 echo; echo "$(date '+%F %T') OK$([[ $PUBLISH -eq 1 ]] && echo " - published to $SITE_URL")"
+exit 0
+}
