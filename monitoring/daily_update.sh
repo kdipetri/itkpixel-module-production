@@ -7,7 +7,9 @@
 #
 # Meant for cron on the UChicago AF login node (/eos mounted, CERN Kerberos via keytab):
 #   MAILTO=you@example.org
-#   0 2 * * * $HOME/itkPixelModules/itkpixel-module-production/monitoring/daily_update.sh
+#   0 2,9 * * * $HOME/itkPixelModules/itkpixel-module-production/monitoring/daily_update.sh
+# The 09:00 run picks up the weekly full export (finishes ~07:00 Sunday); on other days it finds the
+# export already processed and exits at once.
 #
 # Settings (environment variables, all optional):
 #   MAILTO      address for failure mails (unset = no mail, log only)
@@ -31,7 +33,7 @@ for arg in "$@"; do
     case "$arg" in
         --force) FORCE=1 ;;
         --no-publish) PUBLISH=0 ;;
-        -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
         *) echo "unknown option: $arg" >&2; exit 2 ;;
     esac
 done
@@ -88,8 +90,16 @@ klist | sed -n '1,2p'
 
 # ── New export? ────────────────────────────────────────────────────────────────
 STEP="check export"
+[[ -e "$EOS_EXPORT" ]] || { echo "EOS not readable: $EOS_EXPORT"; exit 1; }
 EXPORT="$(readlink -f "$EOS_EXPORT")"
-[[ -f "$EXPORT/index.html" ]] || { echo "export not readable: $EOS_EXPORT"; exit 1; }
+# The export directory is created ~21:30 the evening before; index.html is written last, when it is
+# complete. Weekday (partial) exports finish ~23:00, the weekly full one (Saturday night) ~06:00-08:00,
+# and a few exports never finish. Skip quietly; the next run picks up the next complete export.
+if [[ ! -f "$EXPORT/index.html" ]]; then
+    echo "Export not complete yet (no index.html in $EXPORT); skipping this run."
+    trap - EXIT
+    exit 0
+fi
 echo "Latest export: $EXPORT"
 if [[ $FORCE -eq 0 && -f "$STATE" && "$(cat "$STATE")" == "$EXPORT" ]]; then
     echo "Already processed; nothing to do (use --force to rebuild)."
@@ -116,17 +126,12 @@ run() {   # run <step name> <command...>
     echo "---- $STEP done in $(( (SECONDS - t0) / 60 )) min $(( (SECONDS - t0) % 60 )) s ----"
 }
 
-run "data"      make data-eos
-# Both gradings in parallel (~33 min instead of ~63). AF login nodes cap each user at 16 GB / 4 CPUs
-# (user-<uid>.slice); with grade.py's isolated prune/attach steps the pair peaks at ~15 GB (2026-12-07).
-# If one is OOM-killed anyway (e.g. something else big running), redo the missing one(s) on their own.
-stamp="$LOGDIR/.grade_start"; touch "$stamp"
-if ! run "grade-all" make -k grade-all; then
-    echo "parallel grading failed; redoing the missing gradings one at a time"
-    for target in grade:data/graded.parquet grade-v100:data/graded_v1.0.0.parquet; do
-        [[ "$REPO/${target#*:}" -nt "$stamp" ]] || run "${target%%:*} (retry)" make "${target%%:*}"
-    done
-fi
+# Copy from the resolved directory, not the symlink, so a new export appearing mid-run can't mix in.
+run "data"      make data-eos EOS_DIR="$EXPORT"
+# Gradings one after the other (~31 min each). AF login nodes cap each user at 16 GB (user-<uid>.slice);
+# the two in parallel peak at ~15 GB and were OOM-killed (2026-12-12), one alone stays well below.
+run "grade"      make grade
+run "grade-v100" make grade-v100
 run "website"   make website
 if [[ $PUBLISH -eq 1 ]]; then
     run "publish" make publish

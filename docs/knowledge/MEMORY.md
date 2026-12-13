@@ -49,3 +49,4 @@ the date they were written: check that named files, functions and columns still 
 - [Cluster report decisions](feedback_cluster_report.md) — time to completion = first Final Cold (later FCs = recoveries); electrical yield = BM batch, removals = site; report flow
 - [Yield site attribution](yield-site-attribution.md) — site = first Final Cold site, never loading/parylene/transit (metadata/service_sites.json); RAL/APS/SLAC/INFN-for-Japan were retests
 - [AF login node limits](af-login-node-limits.md) — 16 GB / 4 CPU per user on AF login nodes: grade sequentially (~30 min each); LCG_109 + venv; keytab for /eos
+- [EOS export timing](project_eos_export_timing.md) — weekday partial exports done ~23:00, weekly full one (Sunday) ~06:00-08:00; cron skips incomplete exports

@@ -40,7 +40,7 @@ EOS_EXPORT := /eos/atlas/atlascerngroupdisk/det-itk/general/pixels/modules_repor
 data: $(if $(wildcard $(EOS_EXPORT)/index.html),data-eos,data-web)
 
 data-eos:
-	$(PYTHON) $(M)/copy_parquets_eos.py
+	$(PYTHON) $(M)/copy_parquets_eos.py $(if $(EOS_DIR),--eos-dir $(EOS_DIR))
 
 data-web:
 	$(PYTHON) $(M)/download_parquets.py
@@ -51,7 +51,8 @@ grade:
 grade-v100:
 	$(PYTHON) $(M)/grade.py --ref v1.0.0
 
-# Both gradings at once (each needs ~1 GB with the column-pruned input)
+# Both gradings at once: fine on a laptop; peaks at ~15 GB, so on the AF (16 GB/user) run grade and
+# grade-v100 one after the other, as monitoring/daily_update.sh does
 grade-all:
 	$(MAKE) -j2 grade grade-v100
 

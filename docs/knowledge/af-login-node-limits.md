@@ -1,6 +1,6 @@
 ---
 name: af-login-node-limits
-description: UChicago AF login nodes cap each user at 16 GB RAM / 4 CPUs; grade-all in parallel gets OOM-killed there; python env = LCG_109 + ~/venvs/itkprod-lcg109
+description: UChicago AF login nodes cap each user at 16 GB RAM / 4 CPUs; grade sequentially there, grade-all in parallel gets OOM-killed; python env = LCG_109 + ~/venvs/itkprod-lcg109
 metadata:
   type: reference
 ---
@@ -16,7 +16,8 @@ and CPUQuota=400%**, shared by all of the user's sessions and cron jobs.
   2026-12-07 export).
 - One grading takes ~31 min there (vs ~8 min on the laptop), single-core CPU-bound. `make website`
   takes ~29 min there (vs ~3 min).
-- daily_update.sh runs `make -k grade-all` and redoes any grading that failed, on its own.
+- Even at ~15 GB the pair was OOM-killed again on 2026-12-12, so daily_update.sh now runs `make grade`
+  then `make grade-v100` one after the other (~63 min). Do not use `grade-all` on the AF.
 - Avoid loading the full graded parquet interactively while the daily job is grading.
 
 Python environment on the AF:
