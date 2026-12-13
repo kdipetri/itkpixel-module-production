@@ -1,0 +1,13 @@
+# Feasibility test: Claude Code on an AF worker node.  Submit with:
+#   condor_submit /home/karri/itkPixelModules/itkpixel-module-production/agents/condor/test_claude.sub
+universe       = vanilla
+executable     = /home/karri/itkPixelModules/itkpixel-module-production/agents/condor/test_claude.sh
+log            = /home/karri/condor_logs/claude_test/test_$(Cluster).log
+output         = /home/karri/condor_logs/claude_test/test_$(Cluster).out
+error          = /home/karri/condor_logs/claude_test/test_$(Cluster).err
+request_cpus   = 1
+request_memory = 2GB
++queue         = "short"
+# Stay on AF workers: MWT2 overflow nodes may not mount /home and /data
++ALLOW_MWT2    = False
+queue

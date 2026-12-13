@@ -51,3 +51,4 @@ the date they were written: check that named files, functions and columns still 
 - [AF login node limits](af-login-node-limits.md) — 16 GB / 4 CPU per user on AF login nodes: grade sequentially (~30 min each); LCG_109 + venv; keytab for /eos
 - [EOS export timing](project_eos_export_timing.md) — weekday partial exports done ~23:00, weekly full one (Sunday) ~06:00-08:00; cron skips incomplete exports
 - [Unhappy recovery](unhappy-recovery.md) — 10% ever Unhappy; after-FC episodes recover like clean modules, pre-FC not; open Unhappy only ~+1-2 yield points; 2026-06-18 Japan bulk move
+- [Claude on HTCondor](claude-on-htcondor.md) — tested OK on AF workers (home/data/cvmfs, login, internet, claude -p, python); Claude can't run condor_* itself, submit from cron
