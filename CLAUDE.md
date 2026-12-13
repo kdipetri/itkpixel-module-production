@@ -45,7 +45,7 @@ make yield        # analyze_quad_yield, plot_completed_module_breakdowns, plot_y
 make website      # plots + inventory + yield (~3 min)
 # monitoring/daily_update.sh: cron job (login03 daily 02:00 + login02 Sunday 09:00 for the full export; crontabs are per login node) = data-eos -> grade -> grade-v100 (sequential: the parallel pair hits the 16 GB AF limit) -> website -> publish
 #   only when latest_preproc changed and is complete (index.html; else skip quietly, e.g. the Sunday full export) (--force to rerun); kinit from ~/.keytab/kdipetri.keytab; logs/daily_<date>.log; failure mail to $MAILTO
-make publish      # web/publish.sh: rsync web/{index.html,plots,inventory} to EOS (direct if /eos/user is mounted, else ssh to lxplus)
+make publish      # web/publish.sh: web/{index.html,plots,inventory} to EOS; on the AF xrdcp (Kerberos, no ssh/2FA) to a staging folder, then swapped in (~5 min; the /eos mount alone ~115 KB/s = ~22 min); else rsync via mount or ssh to lxplus
 ```
 
 `grade.py` uses the same settings as `module-grading/run.py`: failure analysis on, `examples/analysis_columns.json`.
