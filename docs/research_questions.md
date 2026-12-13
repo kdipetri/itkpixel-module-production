@@ -1,5 +1,15 @@
 # Research questions (agent backlog)
 
+Paper sections (working order, see `docs/findings/README.md`):
+1. **Production overview:** cluster setup and component flow, then module flow through assembly and QC. Items E5,
+   C8, C1, C3.
+2. Yield.
+3. Failure modes.
+4. Logistics.
+5. QC procedure.
+6. Software.
+7. Components.
+
 Starting list for the daily analysis agents and for the production paper. Each question gets a study in
 `studies/<topic>/` and an entry in the findings ledger. Status: open / in progress / answered / dropped.
 
