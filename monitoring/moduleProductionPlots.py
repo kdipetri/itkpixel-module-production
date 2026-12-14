@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
@@ -43,7 +44,7 @@ from itkprod.stages import (
     get_latest_stage_timestamp,
     get_stage_institution,
 )
-from itkprod.paths import PLOTS
+from itkprod.paths import INDEX_HTML, PLOTS
 
 plt.rcParams.update({
     "font.size": 14,
@@ -348,21 +349,50 @@ def main():
     create_triplet_cumulative_all_clusters(triplet_df, triplet_bm_df, triplet_flex_df, f"{PLOTS}/triplets", data_date=data_date,
                                            targets=target_lines("triplets"))
 
+    # per-site plots: delete last run's files so a site that no longer builds a flavour drops out
+    for stale in [*(PLOTS / "triplets").glob("*_by_site_TRIPLET_*.png"), *(PLOTS / "triplets").glob("weekly_modules_TRIPLET_*.png")]:
+        stale.unlink()
     for cluster in TRIPLET_CLUSTERS:
         print(cluster)
         df_cluster = triplet_df[triplet_df['MODULE.cluster_code'] == cluster]
         create_triplet_monthly_production(df_cluster, f"{PLOTS}/triplets/monthly_modules_{cluster}.png", cluster=cluster, data_date=data_date)
-        create_weekly_throughput(df_cluster, f"{PLOTS}/triplets/weekly_modules_{cluster}.png", cluster=cluster, data_date=data_date)
         create_triplet_cumulative_pipeline_plot(triplet_df, triplet_bm_df, triplet_flex_df, cluster, f"{PLOTS}/triplets",
                                                 data_date=data_date, targets=target_lines(cluster))
         create_monthly_by_site(df_cluster, f"{PLOTS}/triplets", cluster=cluster, data_date=data_date, site_stages=_TRIPLET_SITE_STAGES)
         create_cumulative_by_site(df_cluster, f"{PLOTS}/triplets", cluster=cluster, data_date=data_date, site_stages=_TRIPLET_SITE_STAGES)
+    write_triplet_site_grids()
 
     triplet_modules_last_month(triplet_df, TRIPLET_CLUSTERS)
     create_stage_duration_summary(triplet_df, TRIPLET_CLUSTERS, f"{PLOTS}/triplets",
                                   pairs=TRIPLET_SHORT_STAGE_PAIRS, suffix='_short', data_date=data_date)
     create_stage_duration_summary(triplet_df, ['ALL'], f"{PLOTS}/triplets",
                                   pairs=TRIPLET_SHORT_STAGE_PAIRS, suffix='_short', data_date=data_date)
+
+
+TRIPLET_LABEL = {"TRIPLET_RING0": "R0", "TRIPLET_RING0P5": "R0.5", "TRIPLET_STAVE": "L0 Stave"}
+
+
+def write_triplet_site_grids():
+    """Rewrite the Triplets page per-flavour site grids in web/index.html (between
+    <!-- TRIPLET-SITE-GRID-<cluster>-START/END -->): one monthly | cumulative row per site that
+    has a plot this run, so sites that start building a flavour appear without editing the page."""
+    html = INDEX_HTML.read_text()
+    for cluster in TRIPLET_CLUSTERS:
+        prefix = f"monthly_by_site_{cluster}_"
+        sites = sorted(f.name[len(prefix):-4] for f in (PLOTS / "triplets").glob(f"{prefix}*.png"))
+        label = TRIPLET_LABEL.get(cluster, cluster)
+        rows = "".join(
+            f'    <div class="panel"><img src="plots/triplets/{kind}_by_site_{cluster}_{s}.png" '
+            f'alt="{title} by site — {label} {s}"></div>\n'
+            for s in sites for kind, title in (("monthly", "Monthly"), ("cumulative", "Cumulative")))
+        start, end = f"<!-- TRIPLET-SITE-GRID-{cluster}-START -->", f"<!-- TRIPLET-SITE-GRID-{cluster}-END -->"
+        pat = re.compile(re.escape(start) + ".*?" + re.escape(end), re.S)
+        if not pat.search(html):
+            print(f"warning: {start} not found in {INDEX_HTML}")
+            continue
+        html = pat.sub(lambda _: f"{start}\n{rows}    {end}", html)
+        print(f"Triplet site grid {label}: {', '.join(sites) or 'none'}")
+    INDEX_HTML.write_text(html)
 
 
 if __name__ == "__main__":

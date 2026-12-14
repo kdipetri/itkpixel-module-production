@@ -474,6 +474,11 @@ def _stuck_since(stages) -> pd.Timestamp:
     return max(init + pd.Timedelta(days=STUCK_MIN_AGE_DAYS), last + pd.Timedelta(days=STUCK_MIN_IDLE_DAYS))
 
 
+def _utc(s: pd.Series) -> pd.Series:
+    """Dates as tz-aware UTC (an all-NaT apply result comes back tz-naive, e.g. for the few triplets)."""
+    return pd.to_datetime(s, utc=True)
+
+
 def prepare_denom(denom_quad: pd.DataFrame) -> pd.DataFrame:
     """Add `_date` (date of the module's outcome) and `_assembly_date` (first MODULE/INIT)
     columns to a denom quads dataframe. Outcome date:
@@ -487,15 +492,15 @@ def prepare_denom(denom_quad: pd.DataFrame) -> pd.DataFrame:
     date = pd.to_datetime(denom_quad[FC_DATE_COL], utc=True, errors="coerce")
     # Backup when there is no Final Cold E_SUMMARY date: latest MODULE/FINAL_COLD sign-off.
     no_fc = date.isna()
-    date[no_fc] = stages[no_fc].apply(lambda st: _entered_state_date(st, "FINAL_COLD"))
+    date[no_fc] = _utc(stages[no_fc].apply(lambda st: _entered_state_date(st, "FINAL_COLD")))
     # Last resort (modules that skipped Final Cold): latest move to MODULE/COMPLETE.
     no_fc = date.isna()
-    date[no_fc] = stages[no_fc].apply(lambda st: _entered_state_date(st, "COMPLETE"))
+    date[no_fc] = _utc(stages[no_fc].apply(lambda st: _entered_state_date(st, "COMPLETE")))
     for state in ("UNHAPPY", "GRAVEYARD"):
         is_state = stage == f"MODULE/{state}"
-        date[is_state] = stages[is_state].apply(lambda st, s=state: _entered_state_date(st, s))
+        date[is_state] = _utc(stages[is_state].apply(lambda st, s=state: _entered_state_date(st, s)))
     is_stuck = denom_quad[STUCK_COL]
-    date[is_stuck] = stages[is_stuck].apply(_stuck_since)
+    date[is_stuck] = _utc(stages[is_stuck].apply(_stuck_since))
     denom_quad["_date"] = date
     denom_quad["_assembly_date"] = stages.apply(_init_date)
     return denom_quad

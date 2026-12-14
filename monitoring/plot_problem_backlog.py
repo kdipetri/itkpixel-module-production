@@ -52,6 +52,9 @@ from itkprod.plotting import HEATMAP_CMAP
 
 BACKLOG_SINCE = pd.Timestamp("2025-01-01", tz="UTC")
 CLUSTER_MERGE = {"PIXEL_MODULE_CERN_JAPAN": "PIXEL_MODULE_JAPAN"}
+
+# Module kind in titles and notes; plot_triplet_monitoring.py sets "Triplets" (and its own SHORT / PLOTS).
+KIND = "Quads"
 CATS = [  # (key, label, colour) — stacking order bottom -> top
     ("uh_complete", "Unhappy - completed flow", FC_UG_COLORS["unhappy_complete"]),
     ("uh_early",    "Unhappy - pulled early",   FC_UG_COLORS["unhappy_incomplete"]),
@@ -128,7 +131,7 @@ def plot_over_time(info: pd.DataFrame, hist: list, ref: pd.Timestamp,
 
     sns.set_theme(style="whitegrid", context="talk")
     fig, ax = plt.subplots(figsize=(16, 8), constrained_layout=True)
-    ax.set_title(f"{label} - Quads: open problem modules over time", fontsize=24, pad=12)
+    ax.set_title(f"{label} - {KIND}: open problem modules over time", fontsize=24, pad=12)
     x = dates.tz_localize(None)
     ax.stackplot(x, *[counts[k] for k, *_ in CATS], labels=[l for _, l, _ in CATS],
                  colors=[c for *_, c in CATS], alpha=0.85)
@@ -139,8 +142,8 @@ def plot_over_time(info: pd.DataFrame, hist: list, ref: pd.Timestamp,
     ax.set_xlim(x[0], x[-1])
     ax.set_ylim(0, max(total.max(), 1) * 1.15)
     ax2 = ax.twinx()
-    ax2.plot(x, assembled, color="#9e9e9e", linestyle="--", linewidth=2, label="Quads assembled (cumulative)")
-    ax2.set_ylabel("Quads assembled", color="#757575")
+    ax2.plot(x, assembled, color="#9e9e9e", linestyle="--", linewidth=2, label=f"{KIND} assembled (cumulative)")
+    ax2.set_ylabel(f"{KIND} assembled", color="#757575")
     ax2.tick_params(axis="y", labelcolor="#757575")
     ax2.set_ylim(0, max(assembled.max(), 1) * 1.1)
     ax2.grid(False)
@@ -196,14 +199,14 @@ def plot_by_group(info: pd.DataFrame, cur: pd.DataFrame, group: str = "cluster",
     wait = cur.groupby(group).waiting.median()
     wait.loc["ALL"] = cur.waiting.median()
     n_assembled.loc["ALL"] = n_assembled.sum()
-    of_what = "of assembled" if group == "cluster" else "of quads there"
+    of_what = "of assembled" if group == "cluster" else f"of {KIND.lower()} there"
     all_label = "All clusters" if group == "cluster" else "All sites"
 
     sns.set_theme(style="whitegrid", context="talk")
     height = 8 if group == "cluster" else max(4.5, 0.75 * len(tab) + 2)
     fig, ax = plt.subplots(figsize=(15, height), constrained_layout=True)
     title = "current problem backlog" + ("" if group == "cluster" else " by site")
-    ax.set_title(f"{label} - Quads: {title}", fontsize=24, pad=12)
+    ax.set_title(f"{label} - {KIND}: {title}", fontsize=24, pad=12)
     y = np.arange(len(tab))
     left = np.zeros(len(tab))
     for k, lbl, col in CATS:
@@ -225,8 +228,9 @@ def plot_by_group(info: pd.DataFrame, cur: pd.DataFrame, group: str = "cluster",
     ax.text(0.99, 0.02, f"Data: {data_date_str()}", transform=ax.transAxes, ha="right", va="bottom",
             fontsize=11, color="gray")
     ax.legend(loc="lower right", bbox_to_anchor=(1, 0.06), fontsize=LEGEND_FONTSIZE - 2, framealpha=0.9)
-    note = ("% of all quads assembled in the cluster. CERN_JAPAN shown under Japan." if group == "cluster" else
-            "Site = where the module is now. % of the cluster's quads currently at that site.")
+    note = (f"% of all {KIND.lower()} assembled in the cluster."
+            + (" CERN_JAPAN shown under Japan." if CLUSTER_MERGE else "") if group == "cluster" else
+            f"Site = where the module is now. % of the cluster's {KIND.lower()} currently at that site.")
     fig.text(0.01, -0.02,
              "Waiting = days since the Unhappy sign-off (Unhappy) or since the last stage change (Stuck). " + note,
              ha="left", va="top", fontsize=11, color="#444444")
@@ -256,7 +260,7 @@ def plot_stage_vs_month(cur: pd.DataFrame, cat: str, ref: pd.Timestamp,
         sns.set_theme(style="white", context="talk")
         fig, ax = plt.subplots(figsize=(16, 10), constrained_layout=True)
         ax.set_axis_off()
-        ax.set_title(f"{label} - Quads: {what} by stage and month  (n=0)", fontsize=22, pad=12)
+        ax.set_title(f"{label} - {KIND}: {what} by stage and month  (n=0)", fontsize=22, pad=12)
         ax.text(0.5, 0.5, f"No {what} in the current backlog", ha="center", va="center",
                 fontsize=24, color="gray", transform=ax.transAxes)
         fig.text(0.99, 0.01, f"Data: {data_date_str()}", ha="right", va="bottom", fontsize=11, color="gray")
@@ -301,7 +305,7 @@ def plot_stage_vs_month(cur: pd.DataFrame, cat: str, ref: pd.Timestamp,
     ax.set_ylim(len(stages) - 0.5, -1.4)
     ax.set_xlabel(xlab)
     ax.set_ylabel(ylab)
-    ax.set_title(f"{label} - Quads: {what} by stage and month  (n={len(sub)})", fontsize=22, pad=12)
+    ax.set_title(f"{label} - {KIND}: {what} by stage and month  (n={len(sub)})", fontsize=22, pad=12)
     fig.text(0.99, -0.02, f"Data: {data_date_str()}", ha="right", va="top", fontsize=11, color="gray")
     note = ("Current backlog only. Became stuck = the later of assembly + "
             f"{STUCK_MIN_AGE_DAYS} d and last stage change + {STUCK_MIN_IDLE_DAYS} d."
@@ -333,7 +337,7 @@ def plot_monthly(info: pd.DataFrame, hist: list, ref: pd.Timestamp,
 
     sns.set_theme(style="whitegrid", context="talk")
     fig, ax = plt.subplots(figsize=(14, 8), constrained_layout=True)
-    ax.set_title(f"{label} - Quads: open problem modules at month end", fontsize=24, pad=12)
+    ax.set_title(f"{label} - {KIND}: open problem modules at month end", fontsize=24, pad=12)
     x = np.arange(len(ends))
     bottom = np.zeros(len(ends))
     for k, lbl, col in CATS:
@@ -349,8 +353,8 @@ def plot_monthly(info: pd.DataFrame, hist: list, ref: pd.Timestamp,
     ax.xaxis.grid(False)
     ax2 = ax.twinx()
     ax2.plot(x, assembled, color="#9e9e9e", linestyle="--", linewidth=2, marker="o", markersize=5,
-             label="Quads assembled (cumulative)")
-    ax2.set_ylabel("Quads assembled", color="#757575")
+             label=f"{KIND} assembled (cumulative)")
+    ax2.set_ylabel(f"{KIND} assembled", color="#757575")
     ax2.tick_params(axis="y", labelcolor="#757575")
     ax2.set_ylim(0, max(assembled.max(), 1) * 1.1)
     ax2.grid(False)
@@ -402,7 +406,7 @@ def plot_stage_1d(cur: pd.DataFrame, label: str = "All Clusters", suffix: str = 
 
     sns.set_theme(style="whitegrid", context="talk")
     fig, ax = plt.subplots(figsize=(13, 8), constrained_layout=True)
-    ax.set_title(f"{label} - Quads: where problem modules leave the flow", fontsize=24, pad=12)
+    ax.set_title(f"{label} - {KIND}: where problem modules leave the flow", fontsize=24, pad=12)
     x = np.arange(len(stages))
     bottom = np.zeros(len(stages))
     for k, lbl, col in CATS[::-1]:  # stuck at the bottom: it's 'at' the stage

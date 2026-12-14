@@ -121,7 +121,10 @@ def create_weekly_throughput(df, base_path, cluster='All Clusters', data_date=No
     plt.xlabel('Week')
     plt.ylabel('# Modules/Week')
     plt.xticks(rotation=45)
-    plt.text(0.05, 1.02, cluster.replace('PIXEL_MODULE_', ''), transform=plt.gca().transAxes, fontsize=16)
+    label = cluster.replace('PIXEL_MODULE_', '')
+    if cluster.startswith('TRIPLET_'):
+        label = cluster.replace('TRIPLET_', 'Triplet ').replace('RING0P5', 'R0.5').replace('RING0', 'R0').replace('STAVE', 'L0 Stave')
+    plt.text(0.05, 1.02, label, transform=plt.gca().transAxes, fontsize=16)
     plt.tight_layout()
     add_data_timestamp(fig, data_date)
     plt.savefig(base_path)

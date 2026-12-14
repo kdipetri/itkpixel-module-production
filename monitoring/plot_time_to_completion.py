@@ -59,6 +59,9 @@ CLUSTER_MERGE = {"PIXEL_MODULE_CERN_JAPAN": "PIXEL_MODULE_JAPAN"}
 DONE_CODES = FC_STAGES | UG_STAGES
 MIN_CLUSTER_N = 30
 
+# Module kind in titles and notes; plot_triplet_monitoring.py sets "Triplets" (and its own SHORT / PLOTS).
+KIND = "Quads"
+
 # Stage groups in pipeline order -> colour (bottlenecks highlighted, rest muted).
 # A stage-history timestamp is that stage's sign-off, so the time charged to a
 # stage runs from the previous sign-off to its own (e.g. Final Cold = Final Warm
@@ -228,7 +231,7 @@ def _label(c: str) -> str:
 def plot_km(df: pd.DataFrame) -> None:
     sns.set_theme(style="whitegrid", context="talk")
     fig, ax = plt.subplots(figsize=(15, 8.5), constrained_layout=True)
-    ax.set_title(f"Quads assembled since {RECENT_SINCE:%b %Y} — time to completion", fontsize=24, pad=12)
+    ax.set_title(f"{KIND} assembled since {RECENT_SINCE:%b %Y} — time to completion", fontsize=24, pad=12)
     palette = sns.color_palette("tab10")
     groups = [(c, df[df.cluster == c]) for c in _cluster_order(df)]
     stats = []
@@ -273,7 +276,7 @@ def plot_km(df: pd.DataFrame) -> None:
 
 def _breakdown_plot(rows: list[tuple[str, pd.Series, dict, int]], names: list[str], title: str,
                     out_name: str, note: str, figsize=FIGSIZE, xlabel: str = "Days from assembly to completion",
-                    out_dir=PLOTS) -> None:
+                    out_dir=None) -> None:
     """Horizontal bars, one per row = (label, per-module days, {group: mean days}, n).
     Bar length = median days; split by each group's share of the mean; whisker to p90."""
     colors = dict([(g, col) for g, _, col in STAGE_GROUPS] + [SHIPPING])
@@ -323,7 +326,7 @@ def _breakdown_plot(rows: list[tuple[str, pd.Series, dict, int]], names: list[st
     fig.legend([handles[k] for k in keep], [labels[k] for k in keep], loc="outside right center",
                fontsize=LEGEND_FONTSIZE - 3, framealpha=0.9)
     fig.text(0.01, -0.02, note, ha="left", va="top", fontsize=11, color="#444444", linespacing=1.4)
-    out = f"{out_dir}/{out_name}"
+    out = f"{out_dir or PLOTS}/{out_name}"
     fig.savefig(out, dpi=150, bbox_inches="tight")
     plt.close(fig)
     print(f"Saved: {out}")
@@ -352,7 +355,7 @@ def plot_stages(df: pd.DataFrame, group: str = "cluster", label: str = "",
             for c in keys if len(g := done[done[group] == c])]
     rows.sort(key=lambda r: r[1].median())
     rows.append((all_label, done.days, {n: done[n].mean() for n in names}, len(done)))
-    prefix = f"{label} quads" if label else "Quads"
+    prefix = f"{label} {KIND.lower()}" if label else KIND
     by = " by assembly site" if group == "site" else ""
     _breakdown_plot(rows, names, f"{prefix} assembled since {RECENT_SINCE:%b %Y} — where the time goes{by}",
                     out_name, "Completed modules only (first reached Final Cold or later, Unhappy or Graveyard). "
@@ -360,7 +363,7 @@ def plot_stages(df: pd.DataFrame, group: str = "cluster", label: str = "",
 
 
 def plot_by_site_visited(df: pd.DataFrame, label: str, out_name: str, title: str | None = None,
-                         out_dir=PLOTS, min_site_n: int = MIN_SITE_N) -> None:
+                         out_dir=None, min_site_n: int | None = None) -> None:
     """Where the time goes, charged to the site where the module was: one bar per site
     (median days spent there by the modules that were there), incl. shipping into it.
     title / out_dir / min_site_n override the website defaults (used by studies/cluster_report)."""
@@ -378,7 +381,7 @@ def plot_by_site_visited(df: pd.DataFrame, label: str, out_name: str, title: str
             per_site[site].append(d)
     rows = []
     for site, mods in per_site.items():
-        if len(mods) < min_site_n:
+        if len(mods) < (MIN_SITE_N if min_site_n is None else min_site_n):
             continue
         tot = pd.Series([sum(d.values()) for d in mods])
         rows.append((site, tot, {n: np.mean([d.get(n, 0.0) for d in mods]) for n in names}, len(mods)))
@@ -389,7 +392,7 @@ def plot_by_site_visited(df: pd.DataFrame, label: str, out_name: str, title: str
             c.update(d)
     rows.append(("All sites (whole flow)", done.days, {n: np.mean([c.get(n, 0.0) for c in allmods]) for n in names},
                  len(done)))
-    _breakdown_plot(rows, names, title or f"{label} quads assembled since {RECENT_SINCE:%b %Y} — time spent per site",
+    _breakdown_plot(rows, names, title or f"{label} {KIND.lower()} assembled since {RECENT_SINCE:%b %Y} — time spent per site",
                     out_name, "Completed modules; each site row = modules that spent time there, bar = median days "
                     "there (incl. 'Shipping' = last sign-off at the previous site -> arrival here; at sites without sign-offs, e.g. APS, "
                     "time = the stage signed off next).\n" + STAGE_NOTE,
@@ -437,7 +440,7 @@ def plot_by_route(df: pd.DataFrame, label: str, out_name: str) -> None:
 
     sns.set_theme(style="whitegrid", context="talk")
     fig, ax = plt.subplots(figsize=FIGSIZE, constrained_layout=True)
-    ax.set_title(f"{label} quads assembled since {RECENT_SINCE:%b %Y} — where the time goes by route", fontsize=21, pad=12)
+    ax.set_title(f"{label} {KIND.lower()} assembled since {RECENT_SINCE:%b %Y} — where the time goes by route", fontsize=21, pad=12)
     height = 0.5
     p90max = max(r[1].quantile(0.9) for r in rows)
     for yi, (rlabel, days, legs, n) in enumerate(rows):
@@ -554,8 +557,8 @@ def plot_within(df: pd.DataFrame, label: str, out_name: str) -> None:
     x = np.arange(len(months))
     n = month.value_counts().reindex(months, fill_value=0).to_numpy()
     ax2 = ax.twinx()
-    ax2.bar(x, n, color="#cfd8dc", width=0.75, zorder=1, label="Quads assembled")
-    ax2.set_ylabel("Quads assembled", color="#757575")
+    ax2.bar(x, n, color="#cfd8dc", width=0.75, zorder=1, label=f"{KIND} assembled")
+    ax2.set_ylabel(f"{KIND} assembled", color="#757575")
     ax2.tick_params(axis="y", labelcolor="#757575")
     ax2.grid(False)
     ax2.set_ylim(0, max(n.max(), 1) * 2.2)
@@ -650,7 +653,7 @@ def main() -> None:
     df = build_cohort(quads)
     hist_df = build_cohort(quads, since=HISTORY_SINCE)
     ref = hist_df.attrs["ref"]
-    print(f"Quads assembled since {RECENT_SINCE:%Y-%m-%d}: {len(df)} "
+    print(f"{KIND} assembled since {RECENT_SINCE:%Y-%m-%d}: {len(df)} "
           f"(completed {int(df.event.sum())}, still open {int((~df.event).sum())})")
     plot_km(df)
 

@@ -70,6 +70,7 @@ yield:
 	$(PYTHON) $(M)/plot_problem_backlog.py
 	$(PYTHON) $(M)/plot_time_to_completion.py
 	$(PYTHON) $(M)/plot_quad_cluster_progress.py
+	$(PYTHON) $(M)/plot_triplet_monitoring.py
 
 publish:
 	bash web/publish.sh

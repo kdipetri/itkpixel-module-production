@@ -386,16 +386,18 @@
 
     /* Triplet cluster-specific images */
     .tpanel .tcluster-img { display: none; }
-    #ctrl-tcluster-ALL:checked             ~ #tpanel-modules .tcluster-img[data-cluster="ALL"]             { display: block; }
-    #ctrl-tcluster-TRIPLET_RING0:checked   ~ #tpanel-modules .tcluster-img[data-cluster="TRIPLET_RING0"]   { display: block; }
-    #ctrl-tcluster-TRIPLET_RING0P5:checked ~ #tpanel-modules .tcluster-img[data-cluster="TRIPLET_RING0P5"] { display: block; }
-    #ctrl-tcluster-TRIPLET_STAVE:checked   ~ #tpanel-modules .tcluster-img[data-cluster="TRIPLET_STAVE"]   { display: block; }
+    #ctrl-tcluster-ALL:checked             ~ .tpanel .tcluster-img[data-cluster="ALL"]             { display: block; }
+    #ctrl-tcluster-TRIPLET_RING0:checked   ~ .tpanel .tcluster-img[data-cluster="TRIPLET_RING0"]   { display: block; }
+    #ctrl-tcluster-TRIPLET_RING0P5:checked ~ .tpanel .tcluster-img[data-cluster="TRIPLET_RING0P5"] { display: block; }
+    #ctrl-tcluster-TRIPLET_STAVE:checked   ~ .tpanel .tcluster-img[data-cluster="TRIPLET_STAVE"]   { display: block; }
 
     /* Triplet main tab active button */
     #ctrl-ttab-modules:checked    ~ #tmain-tabs label[for="ctrl-ttab-modules"]    { background: #3a6abf; color: white; }
     #ctrl-ttab-inventory:checked  ~ #tmain-tabs label[for="ctrl-ttab-inventory"]  { background: #3a6abf; color: white; }
     #ctrl-ttab-completion:checked ~ #tmain-tabs label[for="ctrl-ttab-completion"] { background: #3a6abf; color: white; }
     #ctrl-ttab-activity:checked   ~ #tmain-tabs label[for="ctrl-ttab-activity"]   { background: #3a6abf; color: white; }
+    #ctrl-ttab-yield:checked      ~ #tmain-tabs label[for="ctrl-ttab-yield"]      { background: #3a6abf; color: white; }
+    #ctrl-ttab-backlog:checked    ~ #tmain-tabs label[for="ctrl-ttab-backlog"]    { background: #3a6abf; color: white; }
 
     /* Triplet main tab panel switching */
     #ctrl-ttab-inventory:checked  ~ #tpanel-modules    { display: none; }
@@ -404,6 +406,10 @@
     #ctrl-ttab-completion:checked ~ #tpanel-completion { display: block; }
     #ctrl-ttab-activity:checked   ~ #tpanel-modules    { display: none; }
     #ctrl-ttab-activity:checked   ~ #tpanel-activity   { display: block; }
+    #ctrl-ttab-yield:checked      ~ #tpanel-modules    { display: none; }
+    #ctrl-ttab-yield:checked      ~ #tpanel-yield      { display: block; }
+    #ctrl-ttab-backlog:checked    ~ #tpanel-modules    { display: none; }
+    #ctrl-ttab-backlog:checked    ~ #tpanel-backlog    { display: block; }
 
     /* Triplet inventory: hide all-clusters table for specific cluster */
     #ctrl-tcluster-TRIPLET_RING0:checked   ~ #tpanel-inventory #tsummary-all,
@@ -423,21 +429,11 @@
     #ctrl-tcluster-TRIPLET_RING0P5:checked ~ #tpanel-activity #trecent-summary-TRIPLET_RING0P5 { display: block; }
     #ctrl-tcluster-TRIPLET_STAVE:checked   ~ #tpanel-activity #trecent-summary-TRIPLET_STAVE   { display: block; }
 
-    /* Triplet completion: flip all-vs-cluster panels */
-    #ctrl-tcluster-TRIPLET_RING0:checked   ~ #tpanel-completion #tcompletion-all,
-    #ctrl-tcluster-TRIPLET_RING0P5:checked ~ #tpanel-completion #tcompletion-all,
-    #ctrl-tcluster-TRIPLET_STAVE:checked   ~ #tpanel-completion #tcompletion-all
-    { display: none; }
-    #ctrl-tcluster-TRIPLET_RING0:checked   ~ #tpanel-completion #tcompletion-cluster,
-    #ctrl-tcluster-TRIPLET_RING0P5:checked ~ #tpanel-completion #tcompletion-cluster,
-    #ctrl-tcluster-TRIPLET_STAVE:checked   ~ #tpanel-completion #tcompletion-cluster
-    { display: block; }
-
-    /* Triplet completion cluster-specific images */
-    .tpanel .tcompletion-img { display: none; }
-    #ctrl-tcluster-TRIPLET_RING0:checked   ~ #tpanel-completion .tcompletion-img[data-cluster="TRIPLET_RING0"]   { display: block; }
-    #ctrl-tcluster-TRIPLET_RING0P5:checked ~ #tpanel-completion .tcompletion-img[data-cluster="TRIPLET_RING0P5"] { display: block; }
-    #ctrl-tcluster-TRIPLET_STAVE:checked   ~ #tpanel-completion .tcompletion-img[data-cluster="TRIPLET_STAVE"]   { display: block; }
+    /* Triplet per-cluster grids (Number of Modules: per-site rows, injected by moduleProductionPlots) */
+    .tpanel .tcluster-grid { display: none; }
+    #ctrl-tcluster-TRIPLET_RING0:checked ~ .tpanel .tcluster-grid[data-cluster="TRIPLET_RING0"] { display: grid; }
+    #ctrl-tcluster-TRIPLET_RING0P5:checked ~ .tpanel .tcluster-grid[data-cluster="TRIPLET_RING0P5"] { display: grid; }
+    #ctrl-tcluster-TRIPLET_STAVE:checked ~ .tpanel .tcluster-grid[data-cluster="TRIPLET_STAVE"] { display: grid; }
 
     /* ── Flex page: cluster tabs ── */
     .flex-cluster-panel { display: none; }
@@ -1913,7 +1909,9 @@
 <!-- Triplet main tab radio inputs -->
 <input type="radio" name="ttab" id="ctrl-ttab-modules"    checked hidden>
 <input type="radio" name="ttab" id="ctrl-ttab-inventory"  hidden>
+<input type="radio" name="ttab" id="ctrl-ttab-yield"      hidden>
 <input type="radio" name="ttab" id="ctrl-ttab-completion" hidden>
+<input type="radio" name="ttab" id="ctrl-ttab-backlog"    hidden>
 <input type="radio" name="ttab" id="ctrl-ttab-activity"   hidden>
 
 <!-- ── Cluster selector ── -->
@@ -1930,7 +1928,9 @@
 <div class="tab-bar" id="tmain-tabs">
   <label class="tab" for="ctrl-ttab-modules">Number of Modules</label>
   <label class="tab" for="ctrl-ttab-inventory">Inventory</label>
+  <label class="tab" for="ctrl-ttab-yield">Yield</label>
   <label class="tab" for="ctrl-ttab-completion">Time to Completion</label>
+  <label class="tab" for="ctrl-ttab-backlog">Backlog</label>
   <label class="tab" for="ctrl-ttab-activity">Recent Activity</label>
 </div>
 
@@ -1949,6 +1949,36 @@
       <img class="tcluster-img" data-cluster="TRIPLET_RING0P5" src="plots/triplets/cumulative_pipeline_TRIPLET_RING0P5.png" alt="Cumulative pipeline — R0.5">
       <img class="tcluster-img" data-cluster="TRIPLET_STAVE"   src="plots/triplets/cumulative_pipeline_TRIPLET_STAVE.png"   alt="Cumulative pipeline — L0 Stave">
     </div>
+  </div>
+  <div class="overview-grid tcluster-grid" data-cluster="TRIPLET_RING0">
+    <!-- TRIPLET-SITE-GRID-TRIPLET_RING0-START -->
+    <div class="panel"><img src="plots/triplets/monthly_by_site_TRIPLET_RING0_INFN_GENOA.png" alt="Monthly by site — R0 INFN_GENOA"></div>
+    <div class="panel"><img src="plots/triplets/cumulative_by_site_TRIPLET_RING0_INFN_GENOA.png" alt="Cumulative by site — R0 INFN_GENOA"></div>
+    <div class="panel"><img src="plots/triplets/monthly_by_site_TRIPLET_RING0_SLAC.png" alt="Monthly by site — R0 SLAC"></div>
+    <div class="panel"><img src="plots/triplets/cumulative_by_site_TRIPLET_RING0_SLAC.png" alt="Cumulative by site — R0 SLAC"></div>
+    <div class="panel"><img src="plots/triplets/monthly_by_site_TRIPLET_RING0_UIO.png" alt="Monthly by site — R0 UIO"></div>
+    <div class="panel"><img src="plots/triplets/cumulative_by_site_TRIPLET_RING0_UIO.png" alt="Cumulative by site — R0 UIO"></div>
+    <div class="panel"><img src="plots/triplets/monthly_by_site_TRIPLET_RING0_UNIBERGEN.png" alt="Monthly by site — R0 UNIBERGEN"></div>
+    <div class="panel"><img src="plots/triplets/cumulative_by_site_TRIPLET_RING0_UNIBERGEN.png" alt="Cumulative by site — R0 UNIBERGEN"></div>
+    <!-- TRIPLET-SITE-GRID-TRIPLET_RING0-END -->
+  </div>
+  <div class="overview-grid tcluster-grid" data-cluster="TRIPLET_RING0P5">
+    <!-- TRIPLET-SITE-GRID-TRIPLET_RING0P5-START -->
+    <div class="panel"><img src="plots/triplets/monthly_by_site_TRIPLET_RING0P5_INFN_BOLOGNA.png" alt="Monthly by site — R0.5 INFN_BOLOGNA"></div>
+    <div class="panel"><img src="plots/triplets/cumulative_by_site_TRIPLET_RING0P5_INFN_BOLOGNA.png" alt="Cumulative by site — R0.5 INFN_BOLOGNA"></div>
+    <div class="panel"><img src="plots/triplets/monthly_by_site_TRIPLET_RING0P5_INFN_GENOA.png" alt="Monthly by site — R0.5 INFN_GENOA"></div>
+    <div class="panel"><img src="plots/triplets/cumulative_by_site_TRIPLET_RING0P5_INFN_GENOA.png" alt="Cumulative by site — R0.5 INFN_GENOA"></div>
+    <div class="panel"><img src="plots/triplets/monthly_by_site_TRIPLET_RING0P5_INFN_MILANO.png" alt="Monthly by site — R0.5 INFN_MILANO"></div>
+    <div class="panel"><img src="plots/triplets/cumulative_by_site_TRIPLET_RING0P5_INFN_MILANO.png" alt="Cumulative by site — R0.5 INFN_MILANO"></div>
+    <div class="panel"><img src="plots/triplets/monthly_by_site_TRIPLET_RING0P5_INFN_TRENTO.png" alt="Monthly by site — R0.5 INFN_TRENTO"></div>
+    <div class="panel"><img src="plots/triplets/cumulative_by_site_TRIPLET_RING0P5_INFN_TRENTO.png" alt="Cumulative by site — R0.5 INFN_TRENTO"></div>
+    <!-- TRIPLET-SITE-GRID-TRIPLET_RING0P5-END -->
+  </div>
+  <div class="overview-grid tcluster-grid" data-cluster="TRIPLET_STAVE">
+    <!-- TRIPLET-SITE-GRID-TRIPLET_STAVE-START -->
+    <div class="panel"><img src="plots/triplets/monthly_by_site_TRIPLET_STAVE_IFAE.png" alt="Monthly by site — L0 Stave IFAE"></div>
+    <div class="panel"><img src="plots/triplets/cumulative_by_site_TRIPLET_STAVE_IFAE.png" alt="Cumulative by site — L0 Stave IFAE"></div>
+    <!-- TRIPLET-SITE-GRID-TRIPLET_STAVE-END -->
   </div>
 </div><!-- end tpanel-modules -->
 
@@ -1999,21 +2029,133 @@
   </div>
 </div><!-- end tpanel-inventory -->
 
-<!-- ═══ Time to Completion ═══ -->
-<div id="tpanel-completion" class="tpanel hidden">
-  <div id="tcompletion-all">
+<!-- ═══ Yield (monitoring/plot_triplet_monitoring.py) ═══ -->
+<div id="tpanel-yield" class="tpanel hidden">
+  <p style="font-size:13px; color:#666; margin-bottom:12px;">Triplets at Final Cold or later, Unhappy, Graveyard or stuck (counted as failed), graded as the quads. Few triplets per bin: check the n on each plot.</p>
+  <div class="overview-grid">
     <div class="panel">
-      <img src="plots/triplets/stage_duration_summary_short_ALL.png" alt="Stage duration summary — all triplets">
+      <img class="tcluster-img" data-cluster="ALL" src="plots/triplets/triplet_cluster_yield.png" alt="Yield by cluster / site — all triplets">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0" src="plots/triplets/triplet_site_yield_R0.png" alt="Yield by cluster / site — R0">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0P5" src="plots/triplets/triplet_site_yield_R0.5.png" alt="Yield by cluster / site — R0.5">
+      <img class="tcluster-img" data-cluster="TRIPLET_STAVE" src="plots/triplets/triplet_site_yield_Stave.png" alt="Yield by cluster / site — L0 Stave">
+    </div>
+    <div class="panel">
+      <img class="tcluster-img" data-cluster="ALL" src="plots/triplets/triplet_yield_by_batch_all_clusters.png" alt="Yield by bare module batch — all triplets">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0" src="plots/triplets/triplet_yield_by_batch_R0.png" alt="Yield by bare module batch — R0">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0P5" src="plots/triplets/triplet_yield_by_batch_R0.5.png" alt="Yield by bare module batch — R0.5">
+      <img class="tcluster-img" data-cluster="TRIPLET_STAVE" src="plots/triplets/triplet_yield_by_batch_Stave.png" alt="Yield by bare module batch — L0 Stave">
+    </div>
+    <div class="panel">
+      <img class="tcluster-img" data-cluster="ALL" src="plots/triplets/triplet_yield_by_quarter_all_clusters.png" alt="Yield by quarter assembled — all triplets">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0" src="plots/triplets/triplet_yield_by_quarter_R0.png" alt="Yield by quarter assembled — R0">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0P5" src="plots/triplets/triplet_yield_by_quarter_R0.5.png" alt="Yield by quarter assembled — R0.5">
+      <img class="tcluster-img" data-cluster="TRIPLET_STAVE" src="plots/triplets/triplet_yield_by_quarter_Stave.png" alt="Yield by quarter assembled — L0 Stave">
+    </div>
+    <div class="panel">
+      <img class="tcluster-img" data-cluster="ALL" src="plots/triplets/triplet_yield_cumulative_all_clusters.png" alt="Cumulative yield — all triplets">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0" src="plots/triplets/triplet_yield_cumulative_R0.png" alt="Cumulative yield — R0">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0P5" src="plots/triplets/triplet_yield_cumulative_R0.5.png" alt="Cumulative yield — R0.5">
+      <img class="tcluster-img" data-cluster="TRIPLET_STAVE" src="plots/triplets/triplet_yield_cumulative_Stave.png" alt="Cumulative yield — L0 Stave">
+    </div>
+    <div class="panel">
+      <img class="tcluster-img" data-cluster="ALL" src="plots/triplets/yield_drivers_pareto.png" alt="Loadable v1.0.0 — Yield loss by failure category — all triplets">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0" src="plots/triplets/yield_drivers_pareto_R0.png" alt="Loadable v1.0.0 — Yield loss by failure category — R0">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0P5" src="plots/triplets/yield_drivers_pareto_R0.5.png" alt="Loadable v1.0.0 — Yield loss by failure category — R0.5">
+      <img class="tcluster-img" data-cluster="TRIPLET_STAVE" src="plots/triplets/yield_drivers_pareto_Stave.png" alt="Loadable v1.0.0 — Yield loss by failure category — L0 Stave">
+    </div>
+    <div class="panel">
+      <img class="tcluster-img" data-cluster="ALL" src="plots/triplets/yield_drivers_pareto_nonel.png" alt="Loadable v1.0.0 &amp; No Non-el — Yield loss by failure category — all triplets">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0" src="plots/triplets/yield_drivers_pareto_nonel_R0.png" alt="Loadable v1.0.0 &amp; No Non-el — Yield loss by failure category — R0">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0P5" src="plots/triplets/yield_drivers_pareto_R0.5.png" alt="Loadable v1.0.0 &amp; No Non-el — Yield loss by failure category — R0.5">
+      <img class="tcluster-img" data-cluster="TRIPLET_STAVE" src="plots/triplets/yield_drivers_pareto_nonel_Stave.png" alt="Loadable v1.0.0 &amp; No Non-el — Yield loss by failure category — L0 Stave">
+    </div>
+    <div class="panel">
+      <img class="tcluster-img" data-cluster="ALL" src="plots/triplets/yield_drivers_cuts.png" alt="Loadable v1.0.0 — Cuts most often blocking triplets — all triplets">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0" src="plots/triplets/yield_drivers_cuts_R0.png" alt="Loadable v1.0.0 — Cuts most often blocking triplets — R0">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0P5" src="plots/triplets/yield_drivers_cuts_R0.5.png" alt="Loadable v1.0.0 — Cuts most often blocking triplets — R0.5">
+      <img class="tcluster-img" data-cluster="TRIPLET_STAVE" src="plots/triplets/yield_drivers_cuts_Stave.png" alt="Loadable v1.0.0 — Cuts most often blocking triplets — L0 Stave">
+    </div>
+    <div class="panel">
+      <img class="tcluster-img" data-cluster="ALL" src="plots/triplets/yield_drivers_cuts_nonel.png" alt="Loadable v1.0.0 &amp; No Non-el — Cuts most often blocking triplets — all triplets">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0" src="plots/triplets/yield_drivers_cuts_nonel_R0.png" alt="Loadable v1.0.0 &amp; No Non-el — Cuts most often blocking triplets — R0">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0P5" src="plots/triplets/yield_drivers_cuts_R0.5.png" alt="Loadable v1.0.0 &amp; No Non-el — Cuts most often blocking triplets — R0.5">
+      <img class="tcluster-img" data-cluster="TRIPLET_STAVE" src="plots/triplets/yield_drivers_cuts_nonel_Stave.png" alt="Loadable v1.0.0 &amp; No Non-el — Cuts most often blocking triplets — L0 Stave">
     </div>
   </div>
-  <div id="tcompletion-cluster" class="hidden">
+</div><!-- end tpanel-yield -->
+
+<!-- ═══ Time to Completion (monitoring/plot_triplet_monitoring.py) ═══ -->
+<div id="tpanel-completion" class="tpanel hidden">
+  <div class="overview-grid">
     <div class="panel">
-      <img class="tcompletion-img" data-cluster="TRIPLET_RING0"   src="plots/triplets/stage_duration_summary_short_TRIPLET_RING0.png"   alt="Stage duration — R0">
-      <img class="tcompletion-img" data-cluster="TRIPLET_RING0P5" src="plots/triplets/stage_duration_summary_short_TRIPLET_RING0P5.png" alt="Stage duration — R0.5">
-      <img class="tcompletion-img" data-cluster="TRIPLET_STAVE"   src="plots/triplets/stage_duration_summary_short_TRIPLET_STAVE.png"   alt="Stage duration — L0 Stave">
+      <img class="tcluster-img" data-cluster="ALL" src="plots/triplets/time_to_completion_km_by_quarter.png" alt="Time to completion by assembly quarter — all triplets">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0" src="plots/triplets/time_to_completion_km_by_quarter_R0.png" alt="Time to completion by assembly quarter — R0">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0P5" src="plots/triplets/time_to_completion_km_by_quarter_R0.5.png" alt="Time to completion by assembly quarter — R0.5">
+      <img class="tcluster-img" data-cluster="TRIPLET_STAVE" src="plots/triplets/time_to_completion_km_by_quarter_Stave.png" alt="Time to completion by assembly quarter — L0 Stave">
+    </div>
+    <div class="panel">
+      <img class="tcluster-img" data-cluster="ALL" src="plots/triplets/time_to_completion_stages.png" alt="Where the time goes — all triplets">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0" src="plots/triplets/time_to_completion_by_site_visited_R0.png" alt="Where the time goes — R0">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0P5" src="plots/triplets/time_to_completion_by_site_visited_R0.5.png" alt="Where the time goes — R0.5">
+      <img class="tcluster-img" data-cluster="TRIPLET_STAVE" src="plots/triplets/time_to_completion_by_site_visited_Stave.png" alt="Where the time goes — L0 Stave">
+    </div>
+    <div class="panel">
+      <img class="tcluster-img" data-cluster="ALL" src="plots/triplets/time_to_completion_within.png" alt="Share completed within 120 / 180 days — all triplets">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0" src="plots/triplets/time_to_completion_within_R0.png" alt="Share completed within 120 / 180 days — R0">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0P5" src="plots/triplets/time_to_completion_within_R0.5.png" alt="Share completed within 120 / 180 days — R0.5">
+      <img class="tcluster-img" data-cluster="TRIPLET_STAVE" src="plots/triplets/time_to_completion_within_Stave.png" alt="Share completed within 120 / 180 days — L0 Stave">
+    </div>
+    <div class="panel">
+      <img class="tcluster-img" data-cluster="ALL" src="plots/triplets/time_to_completion_open_age.png" alt="Open triplets by stage and age — all triplets">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0" src="plots/triplets/time_to_completion_open_age_R0.png" alt="Open triplets by stage and age — R0">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0P5" src="plots/triplets/time_to_completion_open_age_R0.5.png" alt="Open triplets by stage and age — R0.5">
+      <img class="tcluster-img" data-cluster="TRIPLET_STAVE" src="plots/triplets/time_to_completion_open_age_Stave.png" alt="Open triplets by stage and age — L0 Stave">
     </div>
   </div>
 </div><!-- end tpanel-completion -->
+
+<!-- ═══ Backlog (monitoring/plot_triplet_monitoring.py) ═══ -->
+<div id="tpanel-backlog" class="tpanel hidden">
+  <div class="overview-grid">
+    <div class="panel">
+      <img class="tcluster-img" data-cluster="ALL" src="plots/triplets/problem_backlog_over_time.png" alt="Open problem triplets over time — all triplets">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0" src="plots/triplets/problem_backlog_over_time_R0.png" alt="Open problem triplets over time — R0">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0P5" src="plots/triplets/problem_backlog_over_time_R0.5.png" alt="Open problem triplets over time — R0.5">
+      <img class="tcluster-img" data-cluster="TRIPLET_STAVE" src="plots/triplets/problem_backlog_over_time_Stave.png" alt="Open problem triplets over time — L0 Stave">
+    </div>
+    <div class="panel">
+      <img class="tcluster-img" data-cluster="ALL" src="plots/triplets/problem_backlog_monthly.png" alt="Open problem triplets at month end — all triplets">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0" src="plots/triplets/problem_backlog_monthly_R0.png" alt="Open problem triplets at month end — R0">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0P5" src="plots/triplets/problem_backlog_monthly_R0.5.png" alt="Open problem triplets at month end — R0.5">
+      <img class="tcluster-img" data-cluster="TRIPLET_STAVE" src="plots/triplets/problem_backlog_monthly_Stave.png" alt="Open problem triplets at month end — L0 Stave">
+    </div>
+    <div class="panel">
+      <img class="tcluster-img" data-cluster="ALL" src="plots/triplets/problem_backlog_by_cluster.png" alt="Current problem backlog — all triplets">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0" src="plots/triplets/problem_backlog_by_site_R0.png" alt="Current problem backlog — R0">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0P5" src="plots/triplets/problem_backlog_by_site_R0.5.png" alt="Current problem backlog — R0.5">
+      <img class="tcluster-img" data-cluster="TRIPLET_STAVE" src="plots/triplets/problem_backlog_by_site_Stave.png" alt="Current problem backlog — L0 Stave">
+    </div>
+    <div class="panel">
+      <img class="tcluster-img" data-cluster="ALL" src="plots/triplets/problem_backlog_stages_1d.png" alt="Where problem triplets leave the flow — all triplets">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0" src="plots/triplets/problem_backlog_stages_1d_R0.png" alt="Where problem triplets leave the flow — R0">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0P5" src="plots/triplets/problem_backlog_stages_1d_R0.5.png" alt="Where problem triplets leave the flow — R0.5">
+      <img class="tcluster-img" data-cluster="TRIPLET_STAVE" src="plots/triplets/problem_backlog_stages_1d_Stave.png" alt="Where problem triplets leave the flow — L0 Stave">
+    </div>
+    <div class="panel">
+      <img class="tcluster-img" data-cluster="ALL" src="plots/triplets/problem_backlog_stuck_by_month.png" alt="Stuck triplets by stage and month — all triplets">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0" src="plots/triplets/problem_backlog_stuck_by_month_R0.png" alt="Stuck triplets by stage and month — R0">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0P5" src="plots/triplets/problem_backlog_stuck_by_month_R0.5.png" alt="Stuck triplets by stage and month — R0.5">
+      <img class="tcluster-img" data-cluster="TRIPLET_STAVE" src="plots/triplets/problem_backlog_stuck_by_month_Stave.png" alt="Stuck triplets by stage and month — L0 Stave">
+    </div>
+    <div class="panel">
+      <img class="tcluster-img" data-cluster="ALL" src="plots/triplets/problem_backlog_uh_early_by_month.png" alt="Pulled to Unhappy early by stage and month — all triplets">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0" src="plots/triplets/problem_backlog_uh_early_by_month_R0.png" alt="Pulled to Unhappy early by stage and month — R0">
+      <img class="tcluster-img" data-cluster="TRIPLET_RING0P5" src="plots/triplets/problem_backlog_uh_early_by_month_R0.5.png" alt="Pulled to Unhappy early by stage and month — R0.5">
+      <img class="tcluster-img" data-cluster="TRIPLET_STAVE" src="plots/triplets/problem_backlog_uh_early_by_month_Stave.png" alt="Pulled to Unhappy early by stage and month — L0 Stave">
+    </div>
+  </div>
+</div><!-- end tpanel-backlog -->
+
 
 <!-- ═══ Recent Activity ═══ -->
 <div id="tpanel-activity" class="tpanel hidden">
