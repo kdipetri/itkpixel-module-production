@@ -9,7 +9,7 @@ the date they were written: check that named files, functions and columns still 
 - [Parquet file schemas](project_parquet_schemas.md) — Column structure, dtypes, and key value domains for df_pixel_baremodules_inventory and df_pixel_flex parquets
 - [Flex inventory status](project_flex_inventory_debug.md) — France=114/UK=350 verified; Germany/Italy/USA/CERN unverified against reference
 - [Plot timestamp decisions](project_plot_timestamps.md) — MODULE.cts for assembly; FINAL_WARM fallback for PARYLENE_UNMASKING (Japan gap from Apr 2026)
-- [Triplet support](project_triplet_support.md) — Full triplet pipeline (plots, inventory, index.html Triplets page); 3 clusters R0/R0.5/Stave; no parylene; BM÷3 in cumulative plot; assembled flex/BM counts as received
+- [Triplet support](project_triplet_support.md) — Full triplet pipeline (plots, inventory, index.html Triplets page); 3 clusters R0/R0.5/Stave; BM÷3 in cumulative plot; assembled flex/BM counts as received; yield/time/backlog tabs via plot_triplet_monitoring (v1.0.0 tiers only; parylene sign-offs are pass-through, stripped); no flex tab (flex data not uploaded)
 - [Electrical test timestamps](project_etest_timestamps.md) — E_SUMMARY/IV MEASUREMENT_DATE fields; YARR scans UTC vs config tests local time at Japan/USA/Germany/UK
 - [Sign-offs vs records](project_signoff_vs_records.md) — stage sign-offs often bulk-entered (parylene lags weeks); time steps from test/process records; capacities grew 2025-26
 - [Sim capacity feedback](feedback_sim_capacity.md) — credit peak (best 30 d) for supply-starved sites; final-QC capped at 1.2x peak30 (bulk sign-offs); load 110%; site facts override; plot conventions
@@ -21,6 +21,8 @@ the date they were written: check that named files, functions and columns still 
 - [Final Warm tests](project_final_warm_tests.md) — FW test order (IV → config tests → MHT → tuning → PFA), per-test durations; HR/OX/LIV already run a reduced FW (tuning + PFA); OVP/USP never run; FC20 > 10 cold-leak trigger replaces FW IV except HR
 - [IW tune holds](project_iw_tune_holds.md) — IW tune at FW within ~±35 e at same and different sites; exceptions: IW tunes from YARR v1.5.2 (−117 e) and Bonn→Göttingen before Oct 2026 (−90 e)
 - [Micron150 low noise](project_micron150_low_noise.md) — Advafab Micron150 BM batches #10/17/21/22 read ~42 e noise (others ~95–105 e) at all stages; fewer failed fits, higher yield; cause not established
+- [IV anomaly study](project_iv_anomaly.md) — cold IV shape is noise (use magnitudes, site-relative); compliance stops = cleavage; score AUC 0.90 vs flags; knee class (~2% FW, mostly loadable) and IW-only class; classifier pending labels
+- [Pyramid cracks](project_pyramid_cracks.md) — FE-chip crack comments (22, mostly LIV assembly; 0-1 CC per chip); parquet has CC counts only, no CC indices / cluster sizes / test-run IDs; consecutive CCs need configs from the PDB; HPK-CERN chip-1 single-CC excess (#1-14, gone from #15; known FE-corner damage); early IZM batches; IRFU single-CC config artefact; IJCLAB HPK-CERN multi-CC cluster in Jun 2026
 
 ## Yield / grading (merged from grading_scripts, 2026-11-29)
 - [Data model](data-model.md) — Key data concepts: parquet input, grade columns, stages, clusters, vendors
