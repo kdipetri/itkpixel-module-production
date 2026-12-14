@@ -43,7 +43,7 @@ make yield        # analyze_quad_yield, plot_completed_module_breakdowns, plot_y
                   # plot_problem_backlog, plot_time_to_completion, plot_quad_cluster_progress -> web/plots/;
                   # plot_triplet_monitoring -> web/plots/triplets/
 make website      # plots + inventory + yield (~3 min)
-# monitoring/daily_update.sh: cron job (login03 daily 02:00 + login02 Sunday 09:00 for the full export; crontabs are per login node) = data-eos -> grade -> grade-v100 (sequential: the parallel pair hits the 16 GB AF limit) -> website -> publish
+# monitoring/daily_update.sh: cron job on login02 (daily 02:00 + Sunday 09:00 for the full export; crontabs are per login node, and /eos is not mounted on login03) = data-eos -> grade -> grade-v100 (sequential: the parallel pair hits the 16 GB AF limit) -> website -> publish -> agents/detectors.py (optional step: a failure is logged, not mailed)
 #   only when latest_preproc changed and is complete (index.html; else skip quietly, e.g. the Sunday full export) (--force to rerun); kinit from ~/.keytab/kdipetri.keytab; logs/daily_<date>.log; failure mail to $MAILTO
 make publish      # web/publish.sh: web/{index.html,plots,inventory} to EOS; on the AF xrdcp (Kerberos, no ssh/2FA) to a staging folder, then swapped in (~5 min; the /eos mount alone ~115 KB/s = ~22 min); else rsync via mount or ssh to lxplus
 ```
@@ -140,6 +140,16 @@ Per-cluster suffix = `SHORT` name; CERN_JAPAN is separate. `stage_duration_summa
 - Number of Modules tab: per-site monthly | cumulative rows per flavour (no weekly plot), injected by `moduleProductionPlots.write_triplet_site_grids()` between `<!-- TRIPLET-SITE-GRID-<cluster>-START/END -->` from the site plots made that run, so a site that starts a new flavour (Italy on R0 now, Norway on R0.5 later) appears automatically. Triplet flex data is mostly not uploaded to the PDB, so there is no triplet flex tab (user, Dec 2026).
 
 **`publish.sh`** (in `web/`): syncs `web/index.html`, `web/plots/`, `web/inventory/` to `kdipetri@lxplus.cern.ch:/eos/user/k/kdipetri/www/moduleProduction`. Needs a Kerberos ticket (`kinit kdipetri@CERN.CH`).
+
+## Analysis agents (`agents/`)
+
+- `agents/detectors.py`: nightly change detectors, plain Python with no AI calls, run at the end of `daily_update.sh`.
+  - 11 metric families: yield, stuck, failure mix, Unhappy / Graveyard inflow (bulk days kept apart), Unhappy backlog, throughput, time to completion, electrical drift per test site, new YARR / analysis versions, loading-site failures, flex QC, data checks.
+  - Each compares a recent window with its own history; Benjamini-Hochberg over all tests; flags none / watch / strong need n, an effect size and q.
+  - Output: `/data/karri/itkpixel-agents/detectors/<data-date>.{json,md}` (`ITKPROD_DETECTOR_DIR`), with changes vs the previous run. `--as-of DATE` back-tests; `--wait` / `--force` handle a running grading.
+  - Known artefact days are hard-coded in `KNOWN_BULK`. Build notes and threshold assessment: `/data/karri/itkpixel-agents/detectors/BUILD_NOTES.md`. Brief: `agents/briefs/detectors.md`. Tests: `agents/test_detectors.py`.
+- `agents/checklist.md` (artefacts every investigation must check), `docs/findings/` (findings ledger), `docs/research_questions.md` (backlog), `agents/condor/` (HTCondor test job).
+- Not built yet: triage agent (reads the flags + ledger), investigate / validate jobs on HTCondor, digest and alerts.
 
 ## Studies (`studies/`)
 

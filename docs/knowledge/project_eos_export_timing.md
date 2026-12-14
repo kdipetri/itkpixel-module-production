@@ -14,5 +14,6 @@ complete. From the Oct-Dec 2026 history:
 
 **Why:** the 02:00 cron on 2026-12-13 hit the unfinished Sunday export and failed.
 **How to apply:** `monitoring/daily_update.sh` skips (exit 0, no mail) when `index.html` is missing, and the
-Sunday full export is processed by a second cron entry `0 9 * * 0` on **login02** (the daily 02:00
-one is on login03; crontabs are per login node). `logs/.last_export` on the shared home stops reruns.
+Sunday full export is processed by a second cron entry `0 9 * * 0`. Both entries are on **login02**
+(crontabs are per login node). `/eos` is not mounted on login03: the 02:00 runs there on 2026-12-13 and
+2026-12-14 failed with "EOS not readable", so the daily job moved to login02 on 2026-12-14. `logs/.last_export` on the shared home stops reruns.

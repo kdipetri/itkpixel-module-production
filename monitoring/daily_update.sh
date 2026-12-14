@@ -7,7 +7,7 @@
 #
 # Meant for cron on the UChicago AF login node (/eos mounted, CERN Kerberos via keytab):
 #   MAILTO=you@example.org
-#   0 2 * * * $HOME/itkPixelModules/itkpixel-module-production/monitoring/daily_update.sh   (login03)
+#   0 2 * * * $HOME/itkPixelModules/itkpixel-module-production/monitoring/daily_update.sh   (login02)
 #   0 9 * * 0 $HOME/itkPixelModules/itkpixel-module-production/monitoring/daily_update.sh   (login02)
 # The Sunday 09:00 run picks up the weekly full export, which finishes ~07:00 Sunday (too late for 02:00).
 #
@@ -141,6 +141,17 @@ if [[ $PUBLISH -eq 1 ]]; then
 fi
 
 echo "$EXPORT" >"$STATE"
+
+# Nightly change detectors (agents/detectors.py, ~4 min, < 2 GB) on the new export, after the site is out.
+# Optional: a failure here is logged but does not fail the daily update or send a failure mail.
+STEP="detectors"
+echo; echo "---- $(date '+%T') detectors ----"
+if PYTHONPATH=src python3 agents/detectors.py --quiet; then
+    echo "---- detectors done: /data/$USER/itkpixel-agents/detectors/ ----"
+else
+    echo "---- detectors FAILED (exit $?); website and publish are unaffected ----"
+fi
+
 find "$LOGDIR" -name 'daily_*.log' -mtime +30 -delete
 echo; echo "$(date '+%F %T') OK$([[ $PUBLISH -eq 1 ]] && echo " - published to $SITE_URL")"
 exit 0
