@@ -1,9 +1,9 @@
 {
   "_doc": "Sites that handle modules but are not where a module's QC outcome is decided: parylene coating, loading, transit, flex QC. The per-site yield (monitoring/analyze_quad_yield.py) never credits a module to these sites; it uses the last other site the module was at before going there, or the assembly site. 'all' applies to every cluster; a cluster key adds sites for that cluster only (e.g. the INFN sites run Final Cold for Italy's own modules but only load and retest Japan's). Value = role, for documentation.",
   "all": {
-    "APS": "parylene",
+    "APS": "parylene coating vendor (France, BMBF, CERN)",
     "CERN_TRANSIT": "transit",
-    "KEK": "wirebond protection / parylene",
+    "KEK": "occasional debugging of Japan modules",
     "OKLAHOMA": "flex QC",
     "BUW": "loading",
     "CPPM": "loading",

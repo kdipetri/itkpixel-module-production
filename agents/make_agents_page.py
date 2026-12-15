@@ -830,6 +830,34 @@ def paper_findings(findings: list[dict]) -> str:
     return "\n".join(out)
 
 
+DOCS = ROOT / "docs" / "production"
+DOC_TAGS = ["data", "user", "doc", "repo"]
+
+
+def production_docs() -> str:
+    """docs/production/: one row per file (facts by source tag, open gaps, last change), then each file in a toggle."""
+    files = sorted(DOCS.glob("*.md"), key=lambda p: (p.name != "README.md", p.name))
+    if not files:
+        return "<h3 id='production-docs'>Production documentation</h3><p class='muted'>No docs/production/ yet.</p>"
+    rows, panels = [], []
+    for f in files:
+        txt = read(f)
+        gaps = re.search(r"^## Gaps\s*\n(.+?)(?=^## |\Z)", txt, re.S | re.M)
+        n_gaps = len(re.findall(r"^- ", gaps.group(1), re.M)) if gaps else 0
+        tags = [len(re.findall(rf"\[{t}\b", txt)) for t in DOC_TAGS]
+        title = next((ln[2:].strip() for ln in txt.splitlines() if ln.startswith("# ")), f.stem)
+        readme = f.name == "README.md"   # defines the tags and lists the files: no facts or gaps of its own
+        rows.append([f"<a href='#doc-{esc(f.stem)}'>{esc(f.name)}</a>", esc(title),
+                     *(["–"] * len(DOC_TAGS) if readme else map(str, tags)), "–" if readme else str(n_gaps), mtime(f)])
+        # the repo files aren't published: links to sibling docs jump to their toggle, other repo links become text
+        body = re.sub(r'<a href="([\w-]+)\.md">', r'<a href="#doc-\1">', md(txt))
+        body = re.sub(r'<a href="(?!#|https?:)[^"]*">(.*?)</a>', r'\1', body)
+        panels.append(f"<div id='doc-{esc(f.stem)}'>" + details(f"{esc(f.name)}: {esc(title)}", body) + "</div>")
+    return ("<h3 id='production-docs'>Production documentation <span class='muted'>(<code>docs/production/</code>; "
+            "facts counted by source tag)</span></h3>"
+            + table(["file", "title", *DOC_TAGS, "open gaps", "last change"], rows) + "".join(panels))
+
+
 def paper_status(results: list[dict], drafts: list[dict]) -> tuple[str, int]:
     # confirmed findings in the repo ledger, by paper section
     findings = []
@@ -855,9 +883,11 @@ def paper_status(results: list[dict], drafts: list[dict]) -> tuple[str, int]:
                      ", ".join(f"<a href='#{esc(c.get('anchor', c['dir'].name))}'>{esc(c['dir'].name)}</a>"
                                for c in cs) or "–"])
     out = ["<p class='lead'>Confirmed findings are in the repo ledger (<code>docs/findings/</code>); validated candidates wait "
-           "for the user to promote them.</p>",
+           "for the user to promote them. <a href='#production-docs'>Production documentation</a> "
+           "(<code>docs/production/</code>) status is below the findings.</p>",
            table(["paper section", "findings", "ids", "validated candidates", "candidates"], rows)]
     out.append(paper_findings([x for x in findings if x.get("status") == "confirmed"]))
+    out.append(production_docs())
 
     # backlog status per group (A-E) from docs/research_questions.md
     txt = read(BACKLOG)
