@@ -22,6 +22,15 @@
 # The whole script is one { ... } block: bash parses it fully before running, so editing this file
 # while a run is in progress cannot break that run (it did on 2026-12-13).
 {
+# The /eos FUSE mount (eosxd) takes the Kerberos cache from KRB5CCNAME in /proc/<pid>/environ, i.e. the
+# environment a process *started* with. Under cron KRB5CCNAME is unset, and a later `export` does not
+# change bash's own /proc environ, so bash builtins ([[ -e ]], [[ -f ]], [[ -d ]]) on /eos paths got
+# "Permission denied" while external commands (ls, python) worked (cron runs failed 2026-12-14/15;
+# reproduced in a cron probe on 2026-12-15). Re-exec once so KRB5CCNAME is in the starting environment.
+if [[ -z "${KRB5CCNAME:-}" ]]; then
+    export KRB5CCNAME="FILE:$HOME/krb5cc_$(id -u)"
+    exec "$(readlink -f "${BASH_SOURCE[0]}")" "$@"
+fi
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LCG_VIEW="${LCG_VIEW:-/cvmfs/sft.cern.ch/lcg/views/LCG_109/x86_64-el9-gcc14-opt/setup.sh}"
 VENV="${VENV:-$HOME/venvs/itkprod-lcg109}"
@@ -80,7 +89,6 @@ echo "================ $(date '+%F %T') daily update on $(hostname -s) =========
 
 # ── Kerberos (needed for /eos reads and writes) ────────────────────────────────
 STEP="kerberos"
-export KRB5CCNAME="${KRB5CCNAME:-FILE:$HOME/krb5cc_$(id -u)}"
 if [[ -r "$KEYTAB" ]]; then
     kinit -kt "$KEYTAB" "$PRINCIPAL"
 elif ! klist -s; then
@@ -93,7 +101,18 @@ klist | sed -n '1,2p'
 
 # ── New export? ────────────────────────────────────────────────────────────────
 STEP="check export"
-[[ -e "$EOS_EXPORT" ]] || { echo "EOS not readable: $EOS_EXPORT"; exit 1; }
+# External ls: shows the real error in the log; retried for a transient EOS / automount hiccup.
+for try in 1 2 3; do
+    if ls_err="$(ls -d "$EOS_EXPORT/" 2>&1 >/dev/null)"; then break; fi
+    echo "EOS check $try/3 failed: $ls_err"
+    [[ $try -lt 3 ]] && sleep 120
+done
+if [[ -n "$ls_err" ]]; then
+    echo "EOS not readable: $EOS_EXPORT"
+    echo "  KRB5CCNAME=$KRB5CCNAME  cache: $(ls -l "${KRB5CCNAME#FILE:}" 2>&1)"
+    echo "  mounts: $(mount | grep -E ' /eos(/atlas)? ' | tr '\n' ';')"
+    exit 1
+fi
 EXPORT="$(readlink -f "$EOS_EXPORT")"
 # The export directory is created ~21:30 the evening before; index.html is written last, when it is
 # complete. Weekday (partial) exports finish ~23:00, the weekly full one (Saturday night) ~06:00-08:00,
