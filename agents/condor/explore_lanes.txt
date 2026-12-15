@@ -1,0 +1,8 @@
+# Extra exploration lanes, one backlog item per line (docs/research_questions.md ids), next to the main lane
+# (/data/karri/itkpixel-agents/explore/, which works through the backlog in the paper's working order).
+# Each lane = its own nightly HTCondor job (short queue) and folder /data/karri/itkpixel-agents/explore-<item>/,
+# pinned to that item; the main lane skips these items. Remove a line to stop the lane.
+C8
+C1
+C3
+A7

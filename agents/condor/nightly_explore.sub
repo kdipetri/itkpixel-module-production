@@ -1,9 +1,13 @@
 # Nightly explore agent job; submitted by agents/condor/submit_nightly.sh (from monitoring/daily_update.sh).
+# Extra lanes: submit_nightly.sh appends `lane = <item>` and `tag = explore-<item>` (explore_lanes.txt).
+lane           =
+tag            = explore
 universe       = vanilla
 executable     = /home/karri/itkPixelModules/itkpixel-module-production/agents/condor/nightly_explore.sh
-log            = /home/karri/condor_logs/agents/explore_$(Cluster).log
-output         = /home/karri/condor_logs/agents/explore_$(Cluster).out
-error          = /home/karri/condor_logs/agents/explore_$(Cluster).err
+arguments      = $(lane)
+log            = /home/karri/condor_logs/agents/$(tag)_$(Cluster).log
+output         = /home/karri/condor_logs/agents/$(tag)_$(Cluster).out
+error          = /home/karri/condor_logs/agents/$(tag)_$(Cluster).err
 request_cpus   = 2
 request_memory = 10GB
 +queue         = "short"

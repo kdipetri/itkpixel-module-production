@@ -34,3 +34,5 @@ into 9 signals, picked BMBF FECHIPS_X. Its quick look found 574 BMBF quads with 
 **How to apply:** an investigation can take ~5 h, so the triage job needs the normal queue; the explore job fits the short one.
 `--disallowedTools "Write(path)"` is not enforced by Claude Code; use `Edit(//abs/path/**)`, which covers all
 file-writing tools.
+
+**Parallel exploration lanes (user, 2026-12-15):** besides the main lane (E5 first, then the paper's working order), C8, C1, C3 and A7 each got their own pinned lane (`agents/condor/explore_lanes.txt`), one short-queue job per lane per night, to get more exploration done. A pinned lane stops when its item is done; the user reassigns it by editing the lanes file.

@@ -3,22 +3,36 @@
 # validator if the session asked for one. Submitted by agents/condor/submit_nightly.sh at the end of
 # monitoring/daily_update.sh, in parallel with the triage job. Briefs: agents/briefs/{explore,validate}.md.
 #
-#   agents/condor/nightly_explore.sh            (what the HTCondor job runs)
+#   agents/condor/nightly_explore.sh [ITEM]     (what the HTCondor job runs; ITEM = an extra lane, see below)
 #   DRY_RUN=1 agents/condor/nightly_explore.sh  (print the claude commands only)
+# Lanes: without ITEM this is the main lane ($AGENTS/explore/, works through the backlog in the paper's order and
+# skips the items of the extra lanes). With ITEM (from explore_lanes.txt) it is that item's lane:
+# $AGENTS/explore-ITEM/, pinned to ITEM, with its own state.json, logs and lock, so lanes run in parallel.
 # Absolute path: HTCondor copies only this script to the worker's scratch dir, not its neighbours
 source /home/karri/itkPixelModules/itkpixel-module-production/agents/condor/common.sh || { echo "cannot load common.sh" >&2; exit 1; }
-take_lock explore
-
-EXPLORE=$AGENTS/explore
+PINNED=${1:-}
+[[ -z "$PINNED" || "$PINNED" =~ ^[A-Z][0-9]+[a-z]?$ ]] || { log "bad lane item '$PINNED'"; exit 1; }
+LANES=$(grep -vE '^\s*(#|$)' "$REPO/agents/condor/explore_lanes.txt" 2>/dev/null | awk '{print $1}' | xargs)
+if [[ -n "$PINNED" ]]; then
+    take_lock "explore-$PINNED"
+    EXPLORE=$AGENTS/explore-$PINNED
+    LANE_TEXT="PINNED_ITEM=$PINNED (this lane works only on this item; see 'Lanes' in the brief)."
+else
+    take_lock explore
+    EXPLORE=$AGENTS/explore
+    LANE_TEXT="OTHER_LANES=${LANES:-none} (items pinned to the extra lanes: skip them when picking the next item)."
+fi
+mkdir -p "$EXPLORE"
 set_run_id "$EXPLORE/logs/"
 LOGS=$EXPLORE/logs/$RUN_ID
 mkdir -p "$LOGS"
-log "nightly explore job on $(hostname -s), run date $RUN_DATE, run id $RUN_ID, model $MODEL"
+log "nightly explore job on $(hostname -s), lane ${PINNED:-main}, run date $RUN_DATE, run id $RUN_ID, model $MODEL"
 
 # ── 1. Exploration session ─────────────────────────────────────────────────────
 run_claude explore 100m "$LOGS/explore.log" \
 "Follow the brief in agents/briefs/explore.md exactly. Work autonomously; nobody will answer questions.
 EXPLORE=$EXPLORE
+$LANE_TEXT
 The run date is $RUN_DATE."
 log "explore exit $?"
 
