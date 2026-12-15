@@ -10,7 +10,7 @@ output         = /home/karri/condor_logs/agents/$(tag)_$(Cluster).out
 error          = /home/karri/condor_logs/agents/$(tag)_$(Cluster).err
 request_cpus   = 2
 request_memory = 10GB
-+queue         = "short"
+# Normal queue: session (~1.5 h) + up to 3 validation rounds can take ~6.5 h (short queue = 4 h max)
 # Stay on AF workers: MWT2 overflow nodes were not tested for /home and /data
 +ALLOW_MWT2    = False
 queue

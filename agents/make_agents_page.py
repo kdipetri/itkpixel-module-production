@@ -9,7 +9,8 @@ Reads only the agents' output under /data/karri/itkpixel-agents/ and the repo's 
   - triage: the nightly note and the signals (triage state.json);
   - investigations: one per <date>-<slug>/ folder with a TASK.md (rounds, verdicts, RESULT.md);
   - exploration: the backlog item in progress, session log, validated pieces, paper drafts;
-  - paper / documentation status: findings per paper section, backlog status, drafts, proposed knowledge;
+  - findings: findings per paper section, backlog status, proposed knowledge;
+  - documentation: the docs/production/ reference files and the paper drafts, as readable articles;
   - the latest weekly digest.
 One self-contained file (markdown rendered inline), published on its own by agents/publish_agents.sh.
 
@@ -762,8 +763,11 @@ def overview(results: list[dict], n_waiting: int, urgent: list[dict]) -> str:
     tile("exploration", "Exploration", f"{len(lanes)} <small>lane{'s' * (len(lanes) != 1)}</small>",
          badge(overall), "bad" if overall == "failed" else "")
     n_conf = sum(frontmatter(read(f))[0].get("status") == "confirmed" for f in FINDINGS.glob("F*.md"))
-    tile("documentation", "Documentation", f"{n_conf} <small>confirmed findings</small>",
+    tile("findings", "Findings", f"{n_conf} <small>confirmed</small>",
          f"{n_waiting} proposal{'s' * (n_waiting != 1)} waiting for review")
+    n_files, n_gaps = doc_counts()
+    tile("documentation", "Documentation", f"{n_files} <small>file{'s' * (n_files != 1)}</small>",
+         f"{n_gaps} open gap{'s' * (n_gaps != 1)}")
     w = newest(TRIAGE.glob("weekly/*.md"))
     tile("weekly", "Weekly digest", esc(w.stem) if w else "–", f"built {esc(mtime(w))}" if w else "none yet")
     return f'<div class="tiles">{"".join(tiles)}</div>'
@@ -834,28 +838,80 @@ DOCS = ROOT / "docs" / "production"
 DOC_TAGS = ["data", "user", "doc", "repo"]
 
 
-def production_docs() -> str:
-    """docs/production/: one row per file (facts by source tag, open gaps, last change), then each file in a toggle."""
-    files = sorted(DOCS.glob("*.md"), key=lambda p: (p.name != "README.md", p.name))
-    if not files:
-        return "<h3 id='production-docs'>Production documentation</h3><p class='muted'>No docs/production/ yet.</p>"
-    rows, panels = [], []
-    for f in files:
+def doc_gaps(txt: str) -> int:
+    """Number of bullets in a docs/production/ file's '## Gaps' section."""
+    gaps = re.search(r"^## Gaps\s*\n(.+?)(?=^## |\Z)", txt, re.S | re.M)
+    return len(re.findall(r"^- ", gaps.group(1), re.M)) if gaps else 0
+
+
+def doc_counts() -> tuple[int, int]:
+    """(section files, open gaps) in docs/production/, README not counted."""
+    files = [f for f in DOCS.glob("*.md") if f.name != "README.md"]
+    return len(files), sum(doc_gaps(read(f)) for f in files)
+
+
+DOC_ORDER = ["overview", "components", "qc-procedure", "logistics", "software"]   # paper order; others follow
+SRC_TAG = re.compile(r"\[((?:data|user|doc|repo)\b(?:[^\[\]<]|<a [^>]*>[^<]*</a>|<code>[^<]*</code>)*)\]")
+
+
+def doc_html(text: str, prefix: str) -> tuple[str, list[tuple[str, str]]]:
+    """A markdown reference file as a readable article: headings shifted below the page title with ids prefixed by
+    the file (so 'Gaps' in every file stays unique), source tags as small pills, the Gaps section as a callout.
+    Returns (html, [(id, title) of its '## ' sections]) for the side navigation."""
+    from markdown.extensions.toc import TocExtension, slugify
+    conv = markdown.Markdown(extensions=["tables", "fenced_code", "sane_lists",
+                                         TocExtension(slugify=lambda v, sep: f"{prefix}-{slugify(v, sep)}")])
+    h = conv.convert(text or "")
+    secs = [(t["id"], t["name"]) for top in conv.toc_tokens for t in top.get("children", [])]
+    h = re.sub(r"<(/?)h([1-4])\b", lambda m: f"<{m.group(1)}h{int(m.group(2)) + 2}", h)   # h1 -> h3 ...
+    h = SRC_TAG.sub(lambda m: f"<span class='src'>{m.group(1)}</span>", h)
+    # sibling docs: links jump to the file's article; other repo-relative links become plain text
+    h = re.sub(r'<a href="([\w-]+)\.md">', r'<a href="#doc-\1">', h)
+    h = re.sub(r'<a href="(?!#|https?:)[^"]*">(.*?)</a>', r"\1", h)
+    h = re.sub(r'(<h4 id="[^"]*-gaps">.*?)(?=<h4 |\Z)', r"<div class='gaps'>\1</div>", h, flags=re.S)
+    return h, secs
+
+
+def production_docs(drafts: list[dict]) -> str:
+    """Documentation page: docs/production/ files (README first as the introduction, then the sections in paper
+    order) and the paper drafts of finished exploration items, as articles with a side navigation."""
+    files = {f.stem: f for f in DOCS.glob("*.md")}
+    order = [n for n in DOC_ORDER if n in files] + sorted(n for n in files if n not in DOC_ORDER + ["README"])
+    nav, arts = [], []
+    if "README" in files:
+        body, _ = doc_html(frontmatter(read(files["README"]))[1], "readme")
+        nav.append("<a class='nl' href='#doc-README'>About these files</a>")
+        arts.append(f"<article class='doc' id='doc-README'>{body}</article>")
+    if order:
+        nav.append("<div class='ng'>Reference</div>")
+    for n in order:
+        f = files[n]
         txt = read(f)
-        gaps = re.search(r"^## Gaps\s*\n(.+?)(?=^## |\Z)", txt, re.S | re.M)
-        n_gaps = len(re.findall(r"^- ", gaps.group(1), re.M)) if gaps else 0
-        tags = [len(re.findall(rf"\[{t}\b", txt)) for t in DOC_TAGS]
-        title = next((ln[2:].strip() for ln in txt.splitlines() if ln.startswith("# ")), f.stem)
-        readme = f.name == "README.md"   # defines the tags and lists the files: no facts or gaps of its own
-        rows.append([f"<a href='#doc-{esc(f.stem)}'>{esc(f.name)}</a>", esc(title),
-                     *(["–"] * len(DOC_TAGS) if readme else map(str, tags)), "–" if readme else str(n_gaps), mtime(f)])
-        # the repo files aren't published: links to sibling docs jump to their toggle, other repo links become text
-        body = re.sub(r'<a href="([\w-]+)\.md">', r'<a href="#doc-\1">', md(txt))
-        body = re.sub(r'<a href="(?!#|https?:)[^"]*">(.*?)</a>', r'\1', body)
-        panels.append(f"<div id='doc-{esc(f.stem)}'>" + details(f"{esc(f.name)}: {esc(title)}", body) + "</div>")
-    return ("<h3 id='production-docs'>Production documentation <span class='muted'>(<code>docs/production/</code>; "
-            "facts counted by source tag)</span></h3>"
-            + table(["file", "title", *DOC_TAGS, "open gaps", "last change"], rows) + "".join(panels))
+        body, secs = doc_html(txt, n)
+        title = next((ln[2:].strip() for ln in txt.splitlines() if ln.startswith("# ")), n)
+        counts = [(t, len(re.findall(rf"\[{t}\b", txt))) for t in DOC_TAGS]
+        gaps = doc_gaps(txt)
+        meta = (" · ".join(f"{c} {t}" for t, c in counts if c) + " facts" if any(c for _, c in counts) else "no tagged facts")
+        meta += f" · <a href='#{n}-gaps'>{gaps} open gap{'s' * (gaps != 1)}</a>" if gaps else ""
+        meta += f" · updated {mtime(f)} · <code>docs/production/{esc(f.name)}</code>"
+        body = re.sub(r"(</h3>)", rf"\1<p class='dm'>{meta}</p>", body, count=1)
+        nav.append(f"<a class='nl' href='#doc-{esc(n)}'>{esc(title)}</a>"
+                   + "".join(f"<a class='ns' href='#{esc(i)}'>{esc(t)}</a>" for i, t in secs))
+        arts.append(f"<article class='doc' id='doc-{esc(n)}'>{body}</article>")
+    nav.append("<div class='ng'>Paper drafts</div>")
+    if drafts:
+        for d in drafts:
+            a = f"draft-{re.sub(r'[^A-Za-z0-9_-]', '-', str(d['item']))}"
+            body, _ = doc_html(read(d["path"]), a)
+            nav.append(f"<a class='nl' href='#{a}'>{esc(d['item'])}</a>")
+            arts.append(f"<article class='doc' id='{a}'><p class='dm'>Paper draft from exploration item "
+                        f"<b>{esc(d['item'])}</b> (validated claims only) · {mtime(d['path'])}</p>{body}</article>")
+    else:
+        nav.append("<span class='ns muted'>none yet</span>")
+        arts.append("<article class='doc' id='paper-drafts'><h3>Paper drafts</h3><p class='muted'>None yet. An "
+                    "exploration item writes <code>paper_draft.md</code> (validated claims only) when it finishes; "
+                    "drafts appear here.</p></article>")
+    return f"<div class='docs'><nav class='dnav'>{''.join(nav)}</nav><div class='dbody'>{''.join(arts)}</div></div>"
 
 
 def paper_status(results: list[dict], drafts: list[dict]) -> tuple[str, int]:
@@ -883,11 +939,10 @@ def paper_status(results: list[dict], drafts: list[dict]) -> tuple[str, int]:
                      ", ".join(f"<a href='#{esc(c.get('anchor', c['dir'].name))}'>{esc(c['dir'].name)}</a>"
                                for c in cs) or "–"])
     out = ["<p class='lead'>Confirmed findings are in the repo ledger (<code>docs/findings/</code>); validated candidates wait "
-           "for the user to promote them. <a href='#production-docs'>Production documentation</a> "
-           "(<code>docs/production/</code>) status is below the findings.</p>",
+           "for the user to promote them. The production reference files are on the "
+           "<a href='#documentation'>Documentation</a> page.</p>",
            table(["paper section", "findings", "ids", "validated candidates", "candidates"], rows)]
     out.append(paper_findings([x for x in findings if x.get("status") == "confirmed"]))
-    out.append(production_docs())
 
     # backlog status per group (A-E) from docs/research_questions.md
     txt = read(BACKLOG)
@@ -905,14 +960,6 @@ def paper_status(results: list[dict], drafts: list[dict]) -> tuple[str, int]:
         stats = sorted({s for g in groups.values() for s in g})
         out.append("<h3>Research backlog <span class='muted'>(<code>docs/research_questions.md</code>)</span></h3>"
                    + table(["group", *stats], [[esc(g), *[str(c.get(s, 0)) for s in stats]] for g, c in groups.items()]))
-
-    # paper drafts from finished exploration items
-    if drafts:
-        out.append("<h3>Paper drafts <span class='muted'>(validated claims only)</span></h3>"
-                   + "".join(details(f"{esc(d['item'])} draft ({mtime(d['path'])})", md(read(d["path"])))
-                             for d in drafts))
-    else:
-        out.append('<p class="muted">No paper drafts yet.</p>')
 
     # documentation: proposed knowledge / checklist additions and proposed studies, waiting for review
     prop = []
@@ -961,18 +1008,18 @@ h3{font-size:14.5px;font-weight:650;margin:18px 0 6px}h4{font-size:14px;margin:1
 p{margin:6px 0}.lead{color:var(--ink2)}.muted{color:var(--muted);font-weight:400}
 small{font-size:.72em;font-weight:500;color:var(--muted)}
 /* overview tiles */
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.tiles{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}   /* always one row */
 @media (max-width:900px){.tiles{grid-auto-flow:column;grid-auto-columns:minmax(170px,1fr);grid-template-columns:none;
 overflow-x:auto;padding-bottom:4px}}
 .tile{display:block;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);
-border-radius:10px;padding:8px 12px;color:var(--ink);box-shadow:0 1px 2px rgba(16,24,40,.04);transition:background .1s}
+border-radius:10px;padding:6px 9px;color:var(--ink);min-width:0;box-shadow:0 1px 2px rgba(16,24,40,.04);transition:background .1s}
 .tile:hover{text-decoration:none;border-color:var(--accent)}
 .tile.bad{border-left-color:var(--bad)}
 .tile.active{background:var(--accent-soft);border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.tl{font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:600}
-.tv{font-size:17px;font-weight:650;margin:2px 0 1px;overflow-wrap:anywhere}
-.ts{font-size:12px;color:var(--ink2)}
-.jl{font-size:14px;white-space:nowrap;line-height:1.45}
+.tl{font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);font-weight:600}
+.tv{font-size:15px;font-weight:650;margin:2px 0 1px;overflow-wrap:anywhere;line-height:1.3}
+.ts{font-size:11.5px;color:var(--ink2);line-height:1.35}
+.jl{font-size:12.5px;white-space:nowrap;line-height:1.45;overflow:hidden;text-overflow:ellipsis}
 .jd{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .jp{font-size:12px;margin:0 0 3px 10px}
 /* question / answer cards */
@@ -1028,6 +1075,32 @@ details[open]>summary{border-bottom:1px solid var(--line2)}
 code{background:var(--code);padding:1px 4px;border-radius:4px;font-size:12px;
 font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 pre code{padding:0;background:none}
+/* documentation reader */
+.docs{display:grid;grid-template-columns:230px minmax(0,1fr);gap:28px;align-items:start}
+.dnav{position:sticky;top:150px;max-height:calc(100vh - 170px);overflow-y:auto;font-size:13px;padding:4px 0;
+border-right:1px solid var(--line2)}
+.dnav .ng{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:600;margin:14px 0 4px}
+.dnav .nl{display:block;font-weight:600;color:var(--ink);padding:3px 8px 3px 0;margin-top:6px}
+.dnav .ns{display:block;color:var(--ink2);padding:1px 8px 1px 12px;font-size:12.5px}
+.dnav a:hover{color:var(--accent);text-decoration:none}
+.doc{font-size:15px;line-height:1.68;max-width:84ch;padding:4px 0 26px;margin-bottom:26px;border-bottom:1px solid var(--line)}
+.doc:last-child{border-bottom:0}
+.doc h3{font-size:22px;font-weight:700;margin:6px 0 2px;line-height:1.3}
+.doc h4{font-size:17px;font-weight:650;margin:26px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--line2)}
+.doc h5{font-size:15px;font-weight:650;margin:18px 0 6px}
+.doc h6{font-size:14px;font-weight:650;margin:14px 0 4px;color:var(--ink2)}
+.doc p{margin:8px 0}.doc ul,.doc ol{padding-left:24px;margin:6px 0 10px}.doc li{margin:4px 0}
+.doc li>ul,.doc li>ol{margin:2px 0}
+.doc .dm{font-size:12.5px;color:var(--muted);margin:2px 0 14px}
+.doc table{width:auto;font-size:13.5px;margin:10px 0;display:block;overflow-x:auto;max-width:100%}
+.doc th{font-size:12px}.doc td{padding:6px 10px}
+.doc code{font-size:12.5px}
+.src{display:inline-block;font-size:11px;line-height:16px;color:var(--muted);background:var(--line2);
+border-radius:4px;padding:0 5px;margin:0 1px;vertical-align:1px;white-space:normal}
+.src a{color:var(--muted);text-decoration:underline}
+.gaps{background:var(--warn-bg);border-radius:8px;padding:2px 16px 8px;margin:22px 0 4px}
+.gaps h4{border:0;margin-top:12px;color:var(--warn)}
+@media (max-width:900px){.docs{grid-template-columns:1fr}.dnav{position:static;max-height:none;border:0}}
 footer{max-width:1320px;margin:0 auto;padding:0 28px 30px;font-size:12px;color:var(--muted)}
 """
 
@@ -1068,7 +1141,8 @@ def main() -> int:
         ("triage", "Triage", triage_section()),
         ("investigations", "Investigations", inv_html),
         ("exploration", "Exploration", exp_html),
-        ("documentation", "Paper and documentation", doc_html),
+        ("findings", "Findings", doc_html),
+        ("documentation", "Documentation", production_docs(drafts)),
         ("weekly", "Weekly digest", weekly()),
     ]
     urgent = [r for r in results if r["fm"].get("alert") == "intervene" and r["fm"].get("status") == "confirmed"]

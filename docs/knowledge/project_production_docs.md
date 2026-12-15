@@ -9,7 +9,7 @@ metadata:
 the production paper and the agents, one file per paper section. Started 2026-12-15 with the user's preference:
 incorporate what the repo knows, ask the user some basic questions, derive the rest from the data. Facts carry a source
 tag ([data] with export date / [user, date] / [doc] / [repo]); open questions sit under `## Gaps` in each file. The
-agents page (paper / documentation section, `production_docs()` in `agents/make_agents_page.py`) shows facts per
+agents page (Documentation page, `production_docs()` in `agents/make_agents_page.py`) shows facts per
 tag, open gaps and each file.
 
 Q&A status (2026-12-15), going through the questions one at a time:

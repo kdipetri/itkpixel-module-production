@@ -27,7 +27,9 @@ Triplets skip parylene and wire-bond protection; those sign-offs are pass-throug
 Stage dates are sign-offs, often bulk-entered; use test records for timing.
 [repo: [stage-timestamps-are-signoffs.md](../knowledge/stage-timestamps-are-signoffs.md), [project_signoff_vs_records.md](../knowledge/project_signoff_vs_records.md)]
 
-## QC specification (AT2-IP-QA-0011, "Production Flow and QA/QC of Modules")
+## QC specification (AT2-IP-QA-0011)
+Title: "Production Flow and QA/QC of Modules".
+
 Source: Drive 'ITK Module Production / YieldTaskForceConclusions': `AT2-IP-QA-0011_v3p6.docx` (its content is
 **Rev 3.5, 14 Jun 2024**) and `AT2-IP-QA-0011_v3p7_draft.docx` (**Rev 3.7 draft, 20 May 2025**). [doc] Rev 3.7 was approved in EDMS
 [user, 2026-12-15].

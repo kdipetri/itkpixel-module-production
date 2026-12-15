@@ -9,8 +9,10 @@ Two nightly HTCondor jobs, both submitted by the login02 cron after the daily up
 parallel:
 - **triage job** (normal queue): triage (`agents/briefs/triage.md`) → at most one investigation (`investigate.md`, a
   fresh `validate.md` validator per round, up to 3 rounds) → final `RESULT.md`;
-- **explore job** (short queue, ≤ 4 h): one exploration session on the backlog (`explore.md`) → a validator if a
-  piece was sent to validation.
+- **explore job** (normal queue since 2026-12-15): one exploration session on the backlog (`explore.md`) → if a
+  piece was sent to validation, up to 3 validation rounds inside the same job (validator → revision call → validator,
+  as in the investigation; user, 2026-12-15, replacing one round per night) → closing call writes `RESULT.md`.
+  No new round after 5 h; worst case ~7 h, which still ends before the next 02:00 update.
 Separate jobs (user, 2026-12-14) so exploration doesn't wait behind a long investigation and failures stay apart.
 Both must finish before the next 02:00 daily update rewrites `data/*.parquet`.
 
@@ -22,7 +24,7 @@ Decisions (user, 2026-12-14):
 - No email (user, 2026-12-14): everything, incl. the Monday weekly digest and `intervene` results, goes on
   `agents.html` at the site root (`cern.ch/kdipetri/moduleProduction/agents.html`), not linked from index.html,
   noindex, gitignored. The site is public but unlisted; the user accepts that for the agents page. Rebuilt and
-  published by `agents/publish_agents.sh` from the login02 cron when it changed. Also show paper / documentation
+  published by `agents/publish_agents.sh` from the login02 cron when it changed. Also show findings / documentation
   status (user).
 - Every role is a separate `claude -p` process; the wrapper runs the rounds and blocks the validator from the
   investigator's notes and work folders.

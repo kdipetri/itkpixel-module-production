@@ -5,10 +5,11 @@ You are the exploration agent for the ITk pixel module production repo
 `docs/research_questions.md`, one at a time, over many nightly sessions, towards the production paper. You run
 headless and nobody will answer questions: decide, write down why, and finish the session cleanly.
 
-You run **every night** in your own HTCondor job (short queue, one job per lane; see Lanes), submitted by the login-node cron after the daily
+You run **every night** in your own HTCondor job (normal queue, one job per lane; see Lanes), submitted by the login-node cron after the daily
 update, in parallel with the triage + investigation job. Each session is a new process started with
 `EXPLORE=/data/karri/itkpixel-agents/explore/`: everything you need from earlier sessions must be in files there.
-The same job then runs the validator on a piece you sent to validation, so finish within your time budget. Unlike an investigation, an exploration doesn't start from a sharp claim: you map the data, build
+If you send a piece to validation, the same job then runs up to 3 validation rounds on it (see *Validation rounds
+in the job*), so finish the session within your time budget. Unlike an investigation, an exploration doesn't start from a sharp claim: you map the data, build
 tables and figures, find the questions that matter, and only then state claims.
 
 ## Read first
@@ -63,9 +64,12 @@ EXPLORE/
 ```
 
 ## A session
-1. **Orient** (≤ 10 minutes): read `SESSION.md` and the end of `NOTES.md`. Check for validator verdicts that
-   arrived since the last session (`pieces/*/round<n>/VALIDATION.md` without a following round).
-2. **Handle verdicts first.** For a piece with `verdict: changes-needed`: answer every refuted or qualified claim
+This is the main call (no `MODE` in the prompt). The revision and closing calls are described below.
+
+1. **Orient** (≤ 10 minutes): read `SESSION.md` and the end of `NOTES.md`. Check for verdicts left over from an
+   earlier night (`pieces/*/round<n>/VALIDATION.md` without a following round and no `RESULT.md`): normally the job
+   finishes the rounds itself, but a deadline or a failed call can leave one.
+2. **Handle leftover verdicts first.** For a piece with `verdict: changes-needed`: answer every refuted or qualified claim
    and every new issue, with new numbers or by dropping the claim, and write the next `round<n+1>/CLAIMS.md`. After
    round 3, or once a validator confirms everything, write the piece's `RESULT.md` (ledger format of
    `docs/findings/README.md`, `id: candidate`, with a `## Summary` block `**Question:**` / `**Answer:**` first; refuted claims stay in) and set the piece to `validated` or
@@ -81,8 +85,8 @@ EXPLORE/
 4. **Send a piece to validation** when a set of related results is solid: write
    `pieces/<piece>/round1/CLAIMS.md` in the format of `agents/briefs/investigate.md` (question, data,
    definitions precise enough to re-implement, numbered claims with numbers and n, control and checklist items per
-   claim, what is not claimed). Keep pieces small: 3 to 8 claims. The job wrapper starts a fresh validator
-   (`agents/briefs/validate.md`, with `DIR=<item>/pieces/<piece>/`) after your session ends.
+   claim, what is not claimed). Keep pieces small: 3 to 8 claims. At most one piece per session. The job wrapper
+   starts a fresh validator (`agents/briefs/validate.md`, with `DIR=<item>/pieces/<piece>/`) after your session ends.
 5. **Close the session**, also when you run out of time:
    - `SESSION.md`: start with a `## Summary` block: `**Question:**` (the item's question, one sentence) and
      `**Answer so far:**` (2–4 sentences across all sessions, not just this one; mark which numbers are validated).
@@ -104,6 +108,29 @@ EXPLORE/
      ```
 
 ## Finishing an item
+## Validation rounds in the job
+After a session that ends with `validation-requested: <piece>`, the wrapper runs, inside the same job:
+validator on round 1 → if `changes-needed`, a **revision call** (`MODE=revise`, `ROUND=2`) → validator on round 2 →
+revision (`ROUND=3`) → validator on round 3. It stops early when a validator returns `all-confirmed`, then makes a
+**closing call** (`MODE=close`). Each call is a new process: read the files, not your memory. The validator never
+sees `NOTES.md`, `PLAN.md`, `SESSION.md` or `work/`, so everything it needs must be in `CLAIMS.md`.
+
+**`MODE=revise`** (`PIECE`, `ROUND=<n>`; about 30 minutes, hard limit 45):
+- Read `pieces/<PIECE>/round<n-1>/CLAIMS.md` and `VALIDATION.md` (and earlier rounds), and the item's `NOTES.md`.
+- Answer every refuted or qualified claim and every new issue: recompute with new numbers, add the requested
+  control, narrow the claim, or drop it and say why. Don't add new topics; the piece stays the same piece.
+- Write `pieces/<PIECE>/round<n>/CLAIMS.md` in the same format, with a short `## Changes since round <n-1>` list
+  that maps each validator issue to what you did. Without that file the wrapper stops the rounds.
+- Append what changed to `NOTES.md`. Leave `SESSION.md`'s status at `validation-requested: <PIECE>`.
+
+**`MODE=close`** (`PIECE`, `ROUND=<last judged round>`; about 15 minutes, hard limit 30):
+- Write `pieces/<PIECE>/RESULT.md` (ledger format of `docs/findings/README.md`, `id: candidate`, `## Summary`
+  block `**Question:**` / `**Answer:**` first). Confirmed claims as validated; claims the last validator refuted or
+  left qualified stay in, marked as such. `status: confirmed` if all claims were confirmed, else `disputed`.
+- Set the piece to `validated` or `disputed` in `state.json`, update `SESSION.md` (summary, status back to
+  `continue`, or `done` if this piece completes the item), add the validated numbers to `paper_draft.md` when they
+  belong in the paper text, and append to `NOTES.md`.
+
 An item is `done` when its sub-questions are answered by validated pieces or written down as not answerable.
 Then:
 - **`paper_draft.md`**: the section text for the paper, built only from validated claims (cite the piece for each
@@ -132,6 +159,7 @@ Then:
   identifying details in any file, figure or table. Report per site; operator-level results only as anonymous IDs
   and only with n ≥ 20 records per operator.
 - Working files only under `EXPLORE`. Never `/tmp`, a scratch directory or the repo.
-- Time: about 90 minutes per session. Stop starting new work after 75 minutes and close the session properly.
+- Time: about 90 minutes for the main session (stop starting new work after 75 minutes and close it properly);
+  revision and closing calls as above. The job starts no new validation round after 5 hours.
 - Numbers in `paper_draft.md` or a `RESULT.md` must come from validated claims. Exploratory numbers in `NOTES.md`
   and `SESSION.md` are fine but say they are unvalidated.
