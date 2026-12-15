@@ -11,19 +11,21 @@ take_lock triage
 
 MAX_ROUNDS=3
 DEADLINE_MIN=${DEADLINE_MIN:-390}       # no new investigation round after 6.5 h; the final round always runs
-LOGS=$AGENTS/triage/logs/$RUN_DATE
+set_run_id "$AGENTS/triage/logs/" "$AGENTS/"
+LOGS=$AGENTS/triage/logs/$RUN_ID
 mkdir -p "$LOGS"
-log "nightly triage job on $(hostname -s), run date $RUN_DATE, model $MODEL"
+log "nightly triage job on $(hostname -s), run date $RUN_DATE, run id $RUN_ID, model $MODEL"
 
 # ── 1. Triage ──────────────────────────────────────────────────────────────────
 run_claude triage 60m "$LOGS/triage.log" \
 "Follow the brief in agents/briefs/triage.md exactly. Work autonomously until it is done; nobody will answer questions.
-The run date is $RUN_DATE. You are running inside the nightly HTCondor job: the daily update and the detectors have
+The run date is $RUN_DATE. Name tonight's investigation folder /data/karri/itkpixel-agents/$RUN_ID-<slug>/ (run id $RUN_ID).
+You are running inside the nightly HTCondor job: the daily update and the detectors have
 finished, so don't check for a running grading. Write the weekly digest only if $RUN_DATE is a Monday."
 log "triage exit $?"
 
 # Tonight's pick = the investigation folder triage created for this run date.
-TASK=$(ls -1d "$AGENTS/$RUN_DATE"-*/TASK.md 2>/dev/null | head -1)
+TASK=$(ls -1d "$AGENTS/$RUN_ID"-[!0-9]*/TASK.md 2>/dev/null | head -1)
 if [[ -z "$TASK" ]]; then
     log "no investigation picked tonight; done after $(elapsed_min) min"
     exit 0

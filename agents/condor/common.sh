@@ -11,8 +11,26 @@ LCG_VIEW=/cvmfs/sft.cern.ch/lcg/views/LCG_109/x86_64-el9-gcc14-opt/setup.sh
 VENV=$HOME/venvs/itkprod-lcg109
 MODEL="${AGENT_MODEL:-opus}"
 export TZ=America/Chicago                     # AF workers run on UTC; dates must match the login nodes (logs, weekday)
-RUN_DATE="${RUN_DATE:-$(date +%F)}"         # fixed at job start: names the investigation folder and digest
+RUN_DATE="${RUN_DATE:-$(date +%F)}"         # calendar date, fixed at job start: prompts, weekday, weekly digest
 JOB_START=$SECONDS
+
+# set_run_id <path-prefix>...: RUN_ID names this job's folders (logs, investigation). It is RUN_DATE, or
+# RUN_DATE-2, -3, ... if an earlier job of the same kind already used that date (a daytime rerun after the
+# nightly job; on 2026-12-15 also last night's jobs, dated in UTC before TZ was set). Without this a rerun
+# overwrote the earlier logs and triage found the earlier investigation's RESULT.md and didn't investigate.
+# Each argument is a prefix: <prefix>$RUN_ID itself or <prefix>$RUN_ID-<slug> existing means the ID is taken.
+set_run_id() {
+    local n=1 p taken
+    RUN_ID=$RUN_DATE
+    while :; do
+        taken=0
+        for p in "$@"; do
+            compgen -G "$p$RUN_ID" >/dev/null || compgen -G "$p$RUN_ID-[!0-9]*" >/dev/null && taken=1
+        done
+        (( taken )) || break
+        RUN_ID="$RUN_DATE-$(( ++n ))"
+    done
+}
 
 set +eu
 # shellcheck disable=SC1090

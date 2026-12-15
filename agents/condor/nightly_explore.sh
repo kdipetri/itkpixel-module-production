@@ -10,9 +10,10 @@ source /home/karri/itkPixelModules/itkpixel-module-production/agents/condor/comm
 take_lock explore
 
 EXPLORE=$AGENTS/explore
-LOGS=$EXPLORE/logs/$RUN_DATE
+set_run_id "$EXPLORE/logs/"
+LOGS=$EXPLORE/logs/$RUN_ID
 mkdir -p "$LOGS"
-log "nightly explore job on $(hostname -s), run date $RUN_DATE, model $MODEL"
+log "nightly explore job on $(hostname -s), run date $RUN_DATE, run id $RUN_ID, model $MODEL"
 
 # ── 1. Exploration session ─────────────────────────────────────────────────────
 run_claude explore 100m "$LOGS/explore.log" \
