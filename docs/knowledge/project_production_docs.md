@@ -15,9 +15,23 @@ tag, open gaps and each file.
 Q&A status (2026-12-15), going through the questions one at a time:
 - Answered and written up: Q1 roles of non-assembly sites; Q2 flows inside France / UK / Italy; Q3 parylene per
   cluster; Q4 loading sites; Q5 bare module allocation.
-- Next: Q6 milestones (PRR, production start / end dates, re-plans); Q7 meaning of the extra stages
-  (FINAL_METROLOGY, QC_STATUS, QC_CROSSCHECK, RECEPTION, TAB_CUTTING, LONG_TERM_STABILITY_TEST, DETECTOR_FINAL);
-  Q8 which Google Drive documents to read (QC spec, production sheet tabs, PRR / cluster slides).
+- Q6 milestones, partly answered: PRR Nov 2024 (Japan, CERN, USA, France; indico 1469410), PRR Mar 2025 (UK,
+  Germany, Italy; indico 1523010); Japan started first (company contract); starts then set by production BM
+  availability. MPI with BMBF in Mar 2025; triplets (Norway / Italy / Spain) a separate review;
+  2027-07-31 / 2027-09-30 = milestones / targets; BM delivery much slower and production start later than planned.
+  Open: re-plans (user: later), triplet review date. Claude can't fetch Indico (curl denied).
+- Q7 extra stages answered (qc-procedure.md table): QC_CROSSCHECK = pre-production test validation, later ad hoc;
+  LONG_TERM_STABILITY_TEST dropped (click-through); FINAL_METROLOGY required for OB; QC_STATUS optional;
+  DETECTOR_FINAL unknown (maybe loaded).
+- Next:
+  Q8 Drive documents: in the user's Drive folder 'ITK Module Production' (id 1pqSQ8XhypL8sF1IUI2UYKjrLikiu-Wu1;
+  200+ files: weekly MP Coordination / Working Group slides, production plan copies, 'PRR summaries' subfolder,
+  'YieldTaskForceConclusions', QC spec AT2-IP-QA-0011 v3.6 (+ v3.7 draft), 'Module QC Stages and Tests', LHCC May 2026
+  slides, AAR / P2UG 2025 slides). Read so far (2026-12-15): Stage-2 PRR report (EDMS 3212051) and the triplet PRR
+  conclusions → overview.md Timeline; QC spec QA-0011 Rev 3.5 (file named v3p6) + Rev 3.7 draft,
+  yield TF general recommendations, LHCC May 2026 slide → qc-procedure.md / overview.md. PAR never held; no panel
+  report for the 2025 round or the triplet PRR; no formal start of full production (user). Restrict Drive searches to the folder (`'<id>' in ancestors`): unrestricted
+  fullText searches return the user's personal files.
 - Pending: slide 6 of the Oct 2023 OB module proposals (nominal loading plan; Indico URL in logistics.md). Claude's
   download was blocked; the user was asked to save it to /data/karri/itkpixel-docs/OB_ModuleProposals_Oct2023.pdf.
 - Open data question: SLAC-bound IS modules are mostly OUTER_SYSTEM_QUAD_MODULE type (which IS layers use them?).

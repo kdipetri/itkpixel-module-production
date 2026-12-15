@@ -94,6 +94,58 @@ sheet (`metadata/module_targets.json`, read 2026-11-09, checked 2026-11-29). [do
 by `studies/production/needed_rates`: build by 2027-07-31, test by 2027-09-30. [repo]
 
 ## Timeline
+Production readiness reviews (PRRs) [user, 2026-12-15; doc: Drive 'ITK Module Production / Module Production / PRR summaries']:
+- **Quad module PRR stage 1, 30-31 Jul 2024**: technical review (test infrastructure, reception tests, assembly tools,
+  wire-bonding, parylene, OB wire-bond protection, yields, production readiness, production model). The low yields shown
+  there led to a **yield task force**. [doc: PRR1 slide file names 1-12, dated 2024-07-30/31]
+- **Quad module PRR stage 2, 26 Nov 2024** (https://indico.cern.ch/event/1469410/, report EDMS 3212051 /
+  ATC-R-MR-0138): site qualification of **Japan, Paris (France), US (ANL) and CERN**. **Passed with recommendations.**
+  The panel authorised a **cautious start of production** to get more final-design (ITkPixV2) modules, with full
+  production after a satisfactory start. [doc: Stage-2 PRR report] Actions to address before full-scale production:
+  - A-3 core-column issue unsolved, not gone with V2, ~20% of bare-module yield: find the root cause, decide whether
+    affected modules can be installed, and quantify it on >100 modules.
+  - A-4 if "yellow" serial-powering chains of lower-grade modules are used, plan the logistics.
+  - A-5 V2 statistics too low and electrical QC cuts not final: finalise the cuts on more V2 production modules.
+  - A-7 quality problems with flex vendor NCAB (Garner Osborne): fix, move vendor, or clean at all sites.
+  - A-8 hold a **production advancement review (PAR)** once enough production modules are tested (5 / 10 / 20% of
+    production discussed; 20 per cluster judged too few).
+  - A-9 demonstrate serial-powering chains with final-design modules before production.
+  - Also: R-6 handling errors (train personnel); R-10 slow PDB set-up (one site missing 50% of IVs); O-11 the BM
+    plan assumed Advacam production deliveries from Feb 2025, judged unrealistic; O-12 Leonardo excluded for quads;
+    R-13 study rates with fewer sites / lower yields.
+- **Quad PRR stage 2, second round, late Feb - Mar 2025** (https://indico.cern.ch/event/1523010/): **UK, Germany
+  (BMBF and MPI), Italy** [user, 2026-12-15]. Cluster slides dated UK 2025-02-21, Germany 2025-02-25, Italy
+  2025-02-27 [doc: PRR summaries]. No panel report is known for this round [user, 2026-12-15].
+- **3D (triplet) module PRR, Nov 2024**: a separate review [user, 2026-12-15]. From its conclusions
+  [doc: '30-Triplet PRR_Conclusions - Final.pdf']: 33 full pre-production triplets built (13 L0 linear, 10 R0, 10 R0.5);
+  problems seen in wire-bonding, early breakdown and bump connectivity; an advanced production review proposed after
+  ~10% of production; Italian cluster qualified as a whole, Spain and Norway close. Plan: 133 L0 / 250 R0 / 166 R0.5 in
+  23 months (average 6 / 11 / 7 per month); assembly 2025-01-30 to Dec 2026; peak capacities Italy 16/month (120 R0.5,
+  alternating triplet and quad weeks), Norway 16/month (180 R0), IFAE 8/month (96 L0). No parylene on triplets.
+  No panel report is known [user, 2026-12-15].
+- **Module Yield Task Force**, set up after PRR stage 1 (Jul 2024): report dated 2025-03-28 (sections: bare module,
+  flex, module, testing, power budget, data reporting, general recommendations; Drive 'YieldTaskForceConclusions'),
+  concluded May 2025. General recommendations: cut the logged data and tests sharply ("too much information == no
+  information"), keep extra data locally rather than in the PDB, hold a users' workshop (May 2025 ITk week) to find
+  the slowest operations, simplify and stabilise the software, redesign the visual-inspection test, store 4 pictures
+  per module in the PDB. Turned into QC spec Rev 3.7 (May 2025); see qc-procedure.md. [doc]
+- **LHCC, May 2026** status slide ('Pixels - Quad Module Production for LHCC'): 3,914 quads assembled, 3,275 initial
+  QC-ed, 2,479 parylene coated, 1,773 final QC-ed; preliminary yield electrical ~78%, non-electrical ~85-87%; total
+  yield of all quads 57% (install up to 2 core columns) / 51% (no CC), 66% / 58% for the 70% of quads with the
+  updated IREF trim; dominant contributors: core columns and parylene-related operations. [doc]
+- The **PAR was never held**, and there was no formal switch from the "cautious start" to full production: it just
+  happened [user, 2026-12-15].
+
+After approval, each cluster's start also depended on when production bare modules became available
+[user, 2026-12-15]. This explains why the first-module dates don't follow the PRR order: UK (2025-04-09) and Germany
+BMBF (2025-04-10) started right after their March 2025 PRR, before CERN (2025-05-08) and USA (2025-08-05)
+[data, 2026-12-14].
+
+Bare modules were delivered much more slowly than planned, and production started later than planned
+[user, 2026-12-15].
+
+The dates 2027-07-31 (build) and 2027-09-30 (test) used in `needed_rates` are milestones / targets [user, 2026-12-15].
+
 - 2024-10: first production module (Japan, HR). [data]
 - 2025: the other clusters start, from France (2025-02) to Norway (2025-10). [data]
 - 2026-03: Spain starts stave triplets. [data]
@@ -108,5 +160,10 @@ by `studies/production/needed_rates`: build by 2027-07-31, test by 2027-09-30. [
 - IS quads (IS loading at SLAC confirmed): the modules that went to SLAC are mostly `OUTER_SYSTEM_QUAD_MODULE` type (Italy 65, MPP 38, USA 107)
   and only 10 `L1_QUAD_MODULE`. Which IS layers use the 150 µm OS-type quads?
 - UK: when OX loading starts, and the RAL / OX split.
-- Official milestones: production start dates, the production readiness reviews, end dates.
+- Re-plans / re-baselines of the schedule (user: come back later). Planned vs actual production start and BM delivery
+  (source: original production plan).
+- How the stage-2 PRR actions A-3 (core columns), A-5 (QC cuts), A-7 (NCAB flexes) and A-9 (serial powering) were
+  closed, given that no PAR was held.
+- Bare module availability per cluster as the start driver: check first production BM reception per cluster vs
+  first module.
 - How the clusters and their targets were set (in-kind contributions, MoUs).
