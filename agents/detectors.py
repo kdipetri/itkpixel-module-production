@@ -93,7 +93,23 @@ KNOWN_BULK = {   # (cluster short, day, kind) -> what it was (agents/checklist.m
     ("Japan", "2026-10-07", "GRAVEYARD"): "known: Japan-CERN cell-isolation write-off (modules not reclassified)",
     ("*", "2026-10-06", "GRAVEYARD"): "known: Japan-CERN cell-isolation write-off (any grouping, e.g. loading site)",
     ("*", "2026-10-07", "GRAVEYARD"): "known: Japan-CERN cell-isolation write-off (any grouping, e.g. loading site)",
+    ("France", "2026-10-15", "GRAVEYARD"): "known: France sensor cleavage in one batch of parylene-coated modules "
+                                           "(24 quads; user, 2026-12-14)",
 }
+
+FLEX_KNOWN_BULK = {   # (flex QC site code, day) -> what it was (user / triage, 2026-12-14)
+    ("PUC", "2026-11-16"): "known: HR1 batch written off at PUC (Graveyard / Unhappy)",
+    ("OKLAHOMA", "2026-11-20"): "known: GO2 batch written off at Oklahoma (Graveyard)",
+}
+KNOWN_HOLDS = {   # (cluster short, batch label) -> why its idle modules are not a loss (user, 2026-12-14)
+    ("Japan", "HPK 54"): "known: HPK 54 quads deliberately on hold at HR since Jun 2026",
+}
+# Bare-module reception metrology recorded as all zeros (BMBF, Bonn, receptions Jan-Sep 2026): placeholder records,
+# known to the user; the grading will be changed to treat them as missing (2026-12-14). Until then a module whose only
+# failing cuts are bare-module metrology with a zero record is 'unknown', left out of the yield / failure-mix trends.
+ZERO_BM_COLS = [f"BARE_MODULE_0.BAREMODULERECEPTION.QUAD_BARE_MODULE_METROLOGY.{c}"
+                for c in ("FECHIPS_X", "FECHIPS_Y", "SENSOR_X")]
+ZERO_BM_CUT_PREFIX = "QUAD_BARE_MODULE_METROLOGY."
 
 CHECKLIST = {  # slug -> agents/checklist.md item it refers to
     "bulk-day": "Single days with >= 15 moves by one cluster: bulk moves / write-offs (kept out of the trend here)",
@@ -115,6 +131,9 @@ CHECKLIST = {  # slug -> agents/checklist.md item it refers to
     "graveyard-reversible": "Graveyard is reversible; current state used",
     "schema-change": "Export schema change: check that columns exist and are filled for the whole period",
     "known-artefact": "Matches a known artefact listed in agents/checklist.md",
+    "zero-metrology": "Bare-module reception metrology recorded as all zeros (BMBF / Bonn, Jan-Sep 2026): placeholder "
+                      "records failing the metrology cuts; left out of the trend until the grading treats them as missing",
+    "known-hold": "Modules deliberately on hold (KNOWN_HOLDS): idle, not lost",
     "batch-tail": "A batch's last completions are enriched in problem modules (late Unhappy / Graveyard), so a "
                   "batch's recent yield tends to sit below its earlier yield",
 }
@@ -391,7 +410,24 @@ def prepare_yield(ctx: Ctx) -> pd.DataFrame:
                       d["MODULE.currentStage_code"] == "MODULE/GRAVEYARD"], ["UNHAPPY", "GRAVEYARD"], "")
     keys = set(zip(ctx.bulk["cluster"], ctx.bulk["day"], ctx.bulk["kind"]))
     d["_bulk"] = [(c, dd, k) in keys for c, dd, k in zip(d["cluster"], d["_day"], kind)]
+    zero = zero_bm_serials()
+    d["_zero_bm"] = d["MODULE.serialNumber"].isin(zero)
+    # failing only on bare-module metrology with a zero record: unknown until the grading is fixed
+    d["_zero_only"] = d["_zero_bm"] & ~d["loadable"] & [
+        bool(c) and all(x.startswith(ZERO_BM_CUT_PREFIX) for x in c) if isinstance(c, set) else False
+        for c in d["_cuts"]]
+    d["_hold"] = [(c, b) in KNOWN_HOLDS for c, b in zip(d["cluster"], d["batch"])]
     return d[d["_date"].notna() & (d["_date"] <= ctx.ref)]
+
+
+def zero_bm_serials() -> set:
+    """Production-export serials whose bare-module reception metrology is all zeros (ZERO_BM_COLS)."""
+    try:
+        z = pd.read_parquet(PARQUET, columns=["MODULE.serialNumber", *ZERO_BM_COLS])
+    except (KeyError, ValueError, OSError):
+        return set()
+    m = z[ZERO_BM_COLS].apply(pd.to_numeric, errors="coerce").eq(0).all(axis=1)
+    return set(z.loc[m, "MODULE.serialNumber"])
 
 
 def yield_level(eff_pp: float, n_r: int, n_b: int, batch: bool) -> int:
@@ -417,8 +453,8 @@ def detect_yield(ctx: Ctx, d: pd.DataFrame, R: Recorder) -> None:
             is_batch = name.startswith("batch:")
             rec_all = g[in_window(g["_date"], ctx.ref, W)]
             base_all = g[in_window(g["_date"], ctx.ref, W + YIELD_BASE, W)]
-            keep_r = ~rec_all["_bulk"] & ~rec_all[STUCK_COL]
-            keep_b = ~base_all["_bulk"] & ~base_all[STUCK_COL]
+            keep_r = ~rec_all["_bulk"] & ~rec_all[STUCK_COL] & ~rec_all["_zero_only"]
+            keep_b = ~base_all["_bulk"] & ~base_all[STUCK_COL] & ~base_all["_zero_only"]
             rec, base = rec_all[keep_r], base_all[keep_b]
             n_r, n_b = len(rec), len(base)
             if is_batch and n_r < MIN_N:
@@ -445,6 +481,10 @@ def detect_yield(ctx: Ctx, d: pd.DataFrame, R: Recorder) -> None:
                 notes.append(f"bulk-day outcomes left out ({nb_r} recent, {nb_b} baseline)")
             if st_r or st_b:
                 notes.append(f"stuck left out ({st_r} recent, {st_b} baseline)")
+            zr, zb = int(rec_all["_zero_only"].sum()), int(base_all["_zero_only"].sum())
+            if zr or zb:
+                cl.append("zero-metrology")
+                notes.append(f"zero-metrology failures left out ({zr} recent, {zb} baseline)")
             if st_r or st_b or nb_r or nb_b:
                 notes.append(f"official yield (stuck = failed, bulk days in) {y_r_off:.1f}% vs {y_b_off:.1f}%")
             if name.startswith("cluster:"):
@@ -452,6 +492,14 @@ def detect_yield(ctx: Ctx, d: pd.DataFrame, R: Recorder) -> None:
                 top = rec.loc[~rec["loadable"], "batch"].value_counts().head(2)
                 if len(top):
                     notes.append("recent failures mostly from " + ", ".join(f"{b} ({n})" for b, n in top.items()))
+            if is_batch and n_r:
+                cc = rec["cluster"].value_counts()
+                fails = rec.loc[~rec["loadable"], "cluster"].value_counts()
+                notes.append("recent outcomes at " + ", ".join(f"{c} {v}/{n_r}" for c, v in cc.head(3).items())
+                             + ("; failures at " + ", ".join(f"{c} {v}" for c, v in fails.head(2).items())
+                                if len(fails) else ""))
+                if len(cc) and cc.iloc[0] / n_r >= 0.5:
+                    cl.append("batch-vs-site")
             if phi > 2:
                 notes.append(f"outcomes clustered in days (dispersion {phi:.1f})")
             if n_r < 30:
@@ -472,8 +520,12 @@ STUCK_WINDOW, STUCK_BASE = 30, 180
 def detect_stuck(ctx: Ctx, d: pd.DataFrame, R: Recorder) -> None:
     """Modules becoming stuck (counted as failed by the yield), per cluster: last 30 d vs previous 180 d."""
     s = d[d[STUCK_COL]]
+    held = s[s["_hold"]]
+    s = s[~s["_hold"]]
     groups = [("All", s)] + [(f"cluster:{c}", g) for c, g in s.groupby("cluster")]
     for name, g in groups:
+        h = held if name == "All" else held[held["cluster"] == name.split(":", 1)[1]]
+        h_r = int(in_window(h["_date"], ctx.ref, STUCK_WINDOW).sum())
         k_r = int(in_window(g["_date"], ctx.ref, STUCK_WINDOW).sum())
         k_b = int(in_window(g["_date"], ctx.ref, STUCK_WINDOW + STUCK_BASE, STUCK_WINDOW).sum())
         if k_r + k_b == 0:
@@ -493,8 +545,9 @@ def detect_stuck(ctx: Ctx, d: pd.DataFrame, R: Recorder) -> None:
               cap="none" if r_r <= r_b else "watch", ratio=None if np.isinf(ratio) else ratio,
               note=f"{k_r} became stuck in {STUCK_WINDOW} d vs {k_b} in the previous {STUCK_BASE} d"
                    + (f"; at stage {', '.join(f'{k} ({v})' for k, v in stage.items())}" if k_r else "")
-                   + (f"; batches {', '.join(f'{k} ({v})' for k, v in top.items())}" if k_r else ""),
-              checklist=["stuck-dating"])
+                   + (f"; batches {', '.join(f'{k} ({v})' for k, v in top.items())}" if k_r else "")
+                   + (f"; {h_r} on known hold left out ({', '.join(sorted(set(h['batch'])))})" if h_r else ""),
+              checklist=["stuck-dating"] + (["known-hold"] if h_r else []))
 
 
 MIX_WINDOW, MIX_BASE = 60, 180
@@ -503,9 +556,12 @@ MIX_WINDOW, MIX_BASE = 60, 180
 def detect_failure_mix(ctx: Ctx, d: pd.DataFrame, R: Recorder) -> None:
     """Rate of each failure category per completed quad, recent vs baseline (increases only). Stuck modules and
     bulk-day outcomes are left out (own metrics)."""
-    d = d[~d["_bulk"] & ~d[STUCK_COL]]
+    zero = d[d["_zero_only"] & ~d["_bulk"] & ~d[STUCK_COL]]
+    d = d[~d["_bulk"] & ~d[STUCK_COL] & ~d["_zero_only"]]
     groups = [("All", d)] + [(f"cluster:{c}", g) for c, g in d.groupby("cluster")]
     for name, g in groups:
+        z = zero if name == "All" else zero[zero["cluster"] == name.split(":", 1)[1]]
+        z_r = int(in_window(z["_date"], ctx.ref, MIX_WINDOW).sum())
         rec = g[in_window(g["_date"], ctx.ref, MIX_WINDOW)]
         base = g[in_window(g["_date"], ctx.ref, MIX_WINDOW + MIX_BASE, MIX_WINDOW)]
         n_r, n_b = len(rec), len(base)
@@ -529,8 +585,12 @@ def detect_failure_mix(ctx: Ctx, d: pd.DataFrame, R: Recorder) -> None:
                 cl.append("iv-no-test")     # a missing FW / FC IV test (codes 0 / 2) shows up as missing data
             if c in ("Graveyard", "Unhappy, no failed test"):
                 cl.append("graveyard-reversible" if c == "Graveyard" else "rework-leaves-denominator")
+            if c == "Non-electrical tests" and z_r:
+                cl.append("zero-metrology")
             top = rec.loc[rec["_cat"] == c, "batch"].value_counts().head(2)
             note = f"{k_r}/{n_r} completed vs {k_b}/{n_b}"
+            if c == "Non-electrical tests" and z_r:
+                note += f"; {z_r} zero-metrology failures left out"
             if k_r and len(top):
                 note += "; mostly " + ", ".join(f"{b} ({n})" for b, n in top.items())
             p, z, phi = prop_test(rec["_cat"] == c, rec["_day"], base["_cat"] == c, base["_day"])
@@ -567,7 +627,7 @@ def inflow_records(ctx: Ctx, R: Recorder, metric: str, moves: pd.DataFrame, bulk
                 ratio = rate_r / rate_b if rate_b else np.inf
                 excess = rate_r - rate_b
                 lvl = 0
-                kmin = 5 if W == 7 else 10
+                kmin = 10 if W == 7 else 15     # 7 d: a handful of moves is noise (USA fired on 6, 2026-12-13)
                 if k_r >= kmin and ratio >= 2 and excess >= 2:
                     lvl = 1
                 if k_r >= 2 * kmin and ratio >= 3 and excess >= 4:
@@ -1014,13 +1074,14 @@ def detect_flex(ctx: Ctx, R: Recorder) -> None:
         if not recent and pd.Timestamp(dd, tz="UTC") <= ctx.ref - pd.Timedelta(days=FLEX_BASE + max(FLEX_WINDOWS)):
             continue
         sub = p[(p["site"] == s) & (p["day"] == dd) & p["bulk"]]
+        known = FLEX_KNOWN_BULK.get((s, dd))
         R.add("flex_qc_bulk_day", f"site:{SITE_LABEL.get(s, s)}", dd, int(n), None, int(n), None,
-              unit="flex failures on one day", rule_flag="watch" if recent else "none",
-              note="failures signed off together: " + ", ".join(f"{k} {v}" for k, v in sub["outcome"].value_counts()
+              unit="flex failures on one day", rule_flag="watch" if (recent and not known) else "none",
+              note=(f"{known}; " if known else "") + "failures signed off together: " + ", ".join(f"{k} {v}" for k, v in sub["outcome"].value_counts()
                                                                    .items()) + "; batches " +
                    ", ".join(f"{k} ({v})" for k, v in sub["batch"].value_counts().head(3).items())
                    + ("" if recent else " (older than 28 d, listed for reference)"),
-              checklist=["bulk-day"])
+              checklist=["bulk-day"] + (["known-artefact"] if known else []))
     p = p[~p["bulk"]]
     groups = [("All", p)] + [(f"site:{SITE_LABEL.get(s, s)}", g) for s, g in p.groupby("site")]
     for W in FLEX_WINDOWS:
@@ -1140,6 +1201,21 @@ def detect_data(ctx: Ctx, R: Recorder, prev_state: dict | None) -> dict:
         R.add("data_check", "graded.parquet | freshness", "now", None, None, None, None, rule_flag="strong",
               note="graded.parquet is older than df_pixel_modules_expanded_with_qc.parquet: grading not rerun",
               checklist=["schema-change"])
+    # all-zero bare-module reception metrology per cluster: new placeholder records still arriving?
+    zero = zero_bm_serials()
+    q = ctx.quads.drop_duplicates("MODULE.serialNumber")
+    zc = q[q["MODULE.serialNumber"].isin(zero)]["MODULE.cluster_code"].map(short).value_counts().to_dict()
+    state["_zero_bm_metrology"] = zc
+    pz = ((prev_state or {}).get("data", {}) or {}).get("_zero_bm_metrology", {})
+    for c in sorted(set(zc) | set(pz)):
+        n_now, n_prev = int(zc.get(c, 0)), pz.get(c)
+        grow = n_now - n_prev if n_prev is not None else None
+        R.add("data_check", f"zero bare-module metrology | cluster:{c}", "vs previous run", n_now, n_prev, n_now, grow,
+              rule_flag="watch" if (grow is not None and grow >= 5) or (n_prev is None and pz and n_now >= 5)
+              else "none", unit="quads",
+              note=f"{n_now} production quads with all-zero reception metrology"
+                   + (f" ({grow:+d} since the previous run)" if grow is not None else ""),
+              checklist=["zero-metrology"])
     # production quad count vs previous run
     n = len(ctx.quads)
     p = (prev_state or {}).get("n_quads")

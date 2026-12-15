@@ -37,3 +37,7 @@ metadata:
 **MODULE.flags**: ndarray — iterate directly; `or []` guard throws numpy ambiguity error.
 
 **How to apply**: New Graveyard spike → check SENSOR_CLEAVAGE + BAD_DURING_WB rates first, and whether the flagged modules failed right after wirebonding or after parylene masking/coating/unmasking.
+
+**Update (user, 2026-12-14):** the 2026-10-15 bulk day (24 France quads to Graveyard on one day) was sensor cleavage
+in one batch of parylene-coated modules: a known one-off. It is in `KNOWN_BULK` (`agents/detectors.py`) and
+`agents/checklist.md`, so it isn't read as a failure-rate trend.

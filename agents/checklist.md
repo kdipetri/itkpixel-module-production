@@ -46,6 +46,14 @@ studies. Add new artefacts here when a validation finds one (the investigation c
   [[japan-cern-tier-analysis-oct2026]]
 - [ ] **2026-10-06/07: ~166–170 Japan-CERN modules set to Graveyard** for a cell isolation issue that has been fixed.
   This is a write-off, not a failure rate. [[project_japan_cern_graveyard]]
+- [ ] **2026-10-15: France moved 24 quads to Graveyard**: sensor cleavage in one batch of parylene-coated modules
+  (user, 2026-12-14). A one-off write-off, not a failure rate. [[france-graveyard-2026]]
+- [ ] **BMBF all-zero bare-module reception metrology** (574 quads, Bonn, receptions Jan–Sep 2026; FECHIPS_X =
+  FECHIPS_Y = SENSOR_X = 0): known missing non-electrical data, not bad modules. The grading fails them on
+  `QUAD_BARE_MODULE_METROLOGY.FECHIPS_X`; it will be changed to treat them as missing (user, 2026-12-14). Leave
+  them out or show results with and without them. [[project_bmbf_zero_metrology]]
+- [ ] **Japan HPK 54 quads are deliberately on hold at HR** (33 quads at INITIAL_WARM / PARYLENE_MASKING since Jun
+  2026; user, 2026-12-14): they turn stuck by the yield rules but are not a loss. [[project_bmbf_zero_metrology]]
 - [ ] **Check every analysis for single days with ≥ 15 transitions** by one cluster, and show the result with and
   without them.
 - [ ] **Returns within a day are bookkeeping toggles** (8% of Unhappy returns; also INIT↔ASSEMBLY re-sign-offs within

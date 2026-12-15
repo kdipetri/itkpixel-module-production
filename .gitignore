@@ -1,6 +1,7 @@
 # generated website content (web/index.html is tracked)
 web/plots/
 web/inventory/
+web/agents.html
 
 # outputs from the pre-reorganization layout (safe to delete)
 old_layout_outputs/

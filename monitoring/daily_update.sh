@@ -146,10 +146,20 @@ echo "$EXPORT" >"$STATE"
 # Optional: a failure here is logged but does not fail the daily update or send a failure mail.
 STEP="detectors"
 echo; echo "---- $(date '+%T') detectors ----"
+AGENT_JOBS="explore"
 if PYTHONPATH=src python3 agents/detectors.py --quiet; then
     echo "---- detectors done: /data/$USER/itkpixel-agents/detectors/ ----"
+    AGENT_JOBS="triage explore"
 else
-    echo "---- detectors FAILED (exit $?); website and publish are unaffected ----"
+    echo "---- detectors FAILED (exit $?); website and publish are unaffected; no triage job tonight ----"
+fi
+
+# Nightly agent jobs on HTCondor (agents/condor/): triage + investigation, and exploration. Optional like the
+# detectors; set NIGHTLY_AGENTS=0 in the crontab to switch them off.
+if [[ "${NIGHTLY_AGENTS:-1}" == 1 ]]; then
+    STEP="agent jobs"
+    echo; echo "---- $(date '+%T') submitting agent jobs: $AGENT_JOBS ----"
+    agents/condor/submit_nightly.sh "$AGENT_JOBS" || echo "---- agent job submission FAILED; site unaffected ----"
 fi
 
 find "$LOGDIR" -name 'daily_*.log' -mtime +30 -delete

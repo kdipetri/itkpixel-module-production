@@ -52,3 +52,5 @@ the date they were written: check that named files, functions and columns still 
 - [EOS export timing](project_eos_export_timing.md) — weekday partial exports done ~23:00, weekly full one (Sunday) ~06:00-08:00; cron skips incomplete exports
 - [Unhappy recovery](unhappy-recovery.md) — 10% ever Unhappy; after-FC episodes recover like clean modules, pre-FC not; open Unhappy only ~+1-2 yield points; 2026-06-18 Japan bulk move
 - [Claude on HTCondor](claude-on-htcondor.md) — tested OK on AF workers (home/data/cvmfs, login, internet, claude -p, python); Claude can't run condor_* itself, submit from cron
+- [Agent pipeline](project_agent_pipeline.md) — nightly triage → 1 investigation (fresh validator, ≤3 rounds) → exploration every night; staging on /data, user promotes findings; unlinked agents.html status page, no email; trial found the BMBF all-zero metrology (known to the user)
+- [BMBF zero metrology, HPK 54 hold](project_bmbf_zero_metrology.md) — BMBF all-zero BM reception metrology (574, grading to treat as missing; yield flat without them); Japan HPK 54 on hold at HR; Advafab 13 by site (CERN FECHIPS_Y<SENSOR_Y open)

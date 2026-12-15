@@ -1,0 +1,12 @@
+# Nightly triage agent job; submitted by agents/condor/submit_nightly.sh (from monitoring/daily_update.sh).
+universe       = vanilla
+executable     = /home/karri/itkPixelModules/itkpixel-module-production/agents/condor/nightly_triage.sh
+log            = /home/karri/condor_logs/agents/triage_$(Cluster).log
+output         = /home/karri/condor_logs/agents/triage_$(Cluster).out
+error          = /home/karri/condor_logs/agents/triage_$(Cluster).err
+request_cpus   = 2
+request_memory = 10GB
+# Normal queue: an investigation can take up to ~7 h (short queue = 4 h max)
+# Stay on AF workers: MWT2 overflow nodes were not tested for /home and /data
++ALLOW_MWT2    = False
+queue
